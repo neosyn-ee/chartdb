@@ -8,6 +8,14 @@ server {
 	    try_files  $uri $uri/ /index.html;
     }
 
+    # Shared diagrams mounted by the deploy; the app lists them through the
+    # JSON index (see src/lib/shared-schemas). Missing dir = plain 404.
+    location /schemas/ {
+        root   /usr/share/nginx/html;
+        autoindex on;
+        autoindex_format json;
+    }
+
     location /config.js {
         default_type application/javascript;
         return 200 "window.env = {
