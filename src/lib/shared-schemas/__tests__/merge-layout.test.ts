@@ -3,7 +3,7 @@ import type { Diagram } from '@/lib/domain/diagram';
 import type { DBTable } from '@/lib/domain/db-table';
 import type { DataType } from '@/lib/data/data-types/data-types';
 import { DatabaseType } from '@/lib/domain/database-type';
-import { hasSameContent, mergeLayout } from '../merge-layout';
+import { hasSameContent, mergeLayout, toSharedFile } from '../merge-layout';
 
 const table = (name: string, overrides: Partial<DBTable> = {}): DBTable => ({
     id: `id-${name}`,
@@ -168,5 +168,39 @@ describe('hasSameContent', () => {
         const b = diagram({ tables: [table('user'), table('event')] });
 
         expect(hasSameContent(a, b)).toBe(false);
+    });
+});
+
+describe('toSharedFile', () => {
+    it('writes what the browser loader keeps, with the diagram dates', () => {
+        const created = new Date('2026-01-02T03:04:05.000Z');
+        const text = toSharedFile(
+            diagram({
+                createdAt: created,
+                tables: [
+                    table('user', {
+                        fields: [
+                            {
+                                id: 'f',
+                                name: 'id',
+                                type: {
+                                    id: 'text',
+                                    name: 'text',
+                                    usageLevel: 1,
+                                } as DataType,
+                                primaryKey: true,
+                                unique: false,
+                                nullable: false,
+                                createdAt: 0,
+                            },
+                        ],
+                    }),
+                ],
+            })
+        );
+
+        expect(text.endsWith('}\n')).toBe(true);
+        expect(text).not.toContain('usageLevel');
+        expect(JSON.parse(text).createdAt).toBe(created.toISOString());
     });
 });

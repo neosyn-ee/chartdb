@@ -58,14 +58,21 @@ const stripVolatile = (value: unknown): unknown => {
     );
 };
 
-// Through the same loader the browser uses: it drops keys the schema does not
-// know (the SQL parser adds some) and fixes the key order.
-const normalize = (diagram: Diagram): string => {
+// The one text form of a shared diagram, written by the schemas-sync CLI and
+// by "Save to GitHub": what the browser loader keeps (it drops keys the schema
+// does not know, which the SQL parser adds, and fixes the key order), so the
+// two writers never differ by noise. The loader resets dates; these are kept.
+export const toSharedFile = (diagram: Diagram): string => {
     const loaded = diagramFromJSONInput(diagramToJSONOutput(diagram));
-    return JSON.stringify(
-        stripVolatile(JSON.parse(diagramToJSONOutput(loaded)))
-    );
+    return `${diagramToJSONOutput({
+        ...loaded,
+        createdAt: diagram.createdAt,
+        updatedAt: diagram.updatedAt,
+    })}\n`;
 };
+
+const normalize = (diagram: Diagram): string =>
+    JSON.stringify(stripVolatile(JSON.parse(toSharedFile(diagram))));
 
 export const hasSameContent = (a: Diagram, b: Diagram): boolean =>
     normalize(a) === normalize(b);

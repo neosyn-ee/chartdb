@@ -11,11 +11,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { sqlImportToDiagram } from '@/lib/data/sql-import';
 import { DatabaseType } from '@/lib/domain/database-type';
+import { diagramFromJSONInput } from '@/lib/export-import-utils';
 import {
-    diagramFromJSONInput,
-    diagramToJSONOutput,
-} from '@/lib/export-import-utils';
-import { hasSameContent, mergeLayout } from '@/lib/shared-schemas/merge-layout';
+    hasSameContent,
+    mergeLayout,
+    toSharedFile,
+} from '@/lib/shared-schemas/merge-layout';
 
 // Node has no localStorage; ChartDB reads a workspace id from it when it
 // generates ids (at call time, not at import time).
@@ -53,7 +54,7 @@ const main = async () => {
         return;
     }
 
-    writeFileSync(diagramPath, `${diagramToJSONOutput(merged)}\n`);
+    writeFileSync(diagramPath, toSharedFile(merged));
     process.stdout.write(
         `updated: ${merged.tables?.length ?? 0} tables, ${merged.relationships?.length ?? 0} relationships\n`
     );

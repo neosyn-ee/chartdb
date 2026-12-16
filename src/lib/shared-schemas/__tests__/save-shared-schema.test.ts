@@ -1,26 +1,102 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Diagram } from '@/lib/domain/diagram';
+import type { DBTable } from '@/lib/domain/db-table';
 import { DatabaseType } from '@/lib/domain/database-type';
-import { diagramToJSONOutput } from '@/lib/export-import-utils';
-import { saveSharedSchema, sharedSchemaFileOf } from '../save-shared-schema';
+import { toSharedFile } from '../merge-layout';
+import {
+    NoLayoutChangesError,
+    saveSharedSchema,
+    sharedSchemaFileOf,
+} from '../save-shared-schema';
 import { SYNC_STATE_KEY } from '../sync-shared-schemas';
 
-const diagram: Diagram = {
-    id: 'local-id',
+const FILE = 'eventmanagement.chartdb.json';
+const CREATED = new Date('2026-01-02T03:04:05.000Z');
+
+const table = (name: string, overrides: Partial<DBTable> = {}): DBTable => ({
+    id: `id-${name}`,
+    name,
+    schema: 'public',
+    x: 0,
+    y: 0,
+    fields: [
+        {
+            id: `${name}-id`,
+            name: 'id',
+            type: { id: 'integer', name: 'integer' },
+            primaryKey: true,
+            unique: true,
+            nullable: false,
+            createdAt: 0,
+        },
+    ],
+    indexes: [],
+    color: '#default',
+    isView: false,
+    createdAt: 0,
+    ...overrides,
+});
+
+const served: Diagram = {
+    id: 'served',
     name: 'EventManagement',
     databaseType: DatabaseType.POSTGRESQL,
-    tables: [],
+    tables: [table('user'), table('event')],
     relationships: [],
-    createdAt: new Date(0),
-    updatedAt: new Date(0),
+    createdAt: CREATED,
+    updatedAt: CREATED,
 };
+const SERVED_TEXT = toSharedFile(served);
+
+// The browser copy: other table order and ids, one table moved into a new
+// area, and a field added by hand (structure never goes back).
+const edited: Diagram = {
+    ...served,
+    id: 'local',
+    areas: [
+        {
+            id: 'area-1',
+            name: 'Core',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            color: '#b067e9',
+        },
+    ],
+    tables: [
+        table('event', { id: 'local-event' }),
+        table('user', {
+            id: 'local-user',
+            x: 10,
+            y: 20,
+            parentAreaId: 'area-1',
+            fields: [
+                ...table('user').fields,
+                {
+                    id: 'x',
+                    name: 'local_only',
+                    type: { id: 'text', name: 'text' },
+                    primaryKey: false,
+                    unique: false,
+                    nullable: true,
+                    createdAt: 0,
+                },
+            ],
+        }),
+    ],
+};
+
+const respond = (put: Response) =>
+    vi
+        .fn()
+        .mockResolvedValueOnce(new Response(SERVED_TEXT))
+        .mockResolvedValueOnce(put);
 
 beforeEach(() => {
     localStorage.setItem(
         SYNC_STATE_KEY,
-        JSON.stringify({
-            'eventmanagement.chartdb.json': { mtime: 'x', diagramId: 'em' },
-        })
+        JSON.stringify({ [FILE]: { mtime: 'x', diagramId: 'em' } })
     );
 });
 
@@ -31,7 +107,7 @@ afterEach(() => {
 
 describe('sharedSchemaFileOf', () => {
     it('names the file a synced diagram comes from', () => {
-        expect(sharedSchemaFileOf('em')).toBe('eventmanagement.chartdb.json');
+        expect(sharedSchemaFileOf('em')).toBe(FILE);
     });
 
     it('is undefined for a diagram made in this browser', () => {
@@ -40,42 +116,53 @@ describe('sharedSchemaFileOf', () => {
 });
 
 describe('saveSharedSchema', () => {
-    it('sends the diagram as the workflow writes it and returns the PR url', async () => {
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValue(
-                new Response(JSON.stringify({ pull_request: 'https://pr/1' }))
-            );
+    it('sends the served structure with the browser layout and returns the PR url', async () => {
+        const fetchMock = respond(
+            new Response(JSON.stringify({ pull_request: 'https://pr/1' }))
+        );
         vi.stubGlobal('fetch', fetchMock);
 
-        const url = await saveSharedSchema(
-            'eventmanagement.chartdb.json',
-            diagram
-        );
+        expect(await saveSharedSchema(FILE, edited)).toBe('https://pr/1');
 
-        expect(url).toBe('https://pr/1');
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/api/schemas/eventmanagement.chartdb.json',
-            {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: `${diagramToJSONOutput(diagram)}\n`,
-            }
+        const [url, init] = fetchMock.mock.calls[1];
+        expect(url).toBe(`/api/schemas/${FILE}`);
+        expect(init.method).toBe('PUT');
+        const sent = JSON.parse(init.body);
+        expect(sent.tables.map((t: DBTable) => t.name)).toEqual([
+            'user',
+            'event',
+        ]);
+        const [user] = sent.tables;
+        expect([user.x, user.y]).toEqual([10, 20]);
+        expect(user.fields.map((f: { name: string }) => f.name)).toEqual([
+            'id',
+        ]);
+        expect(user.parentAreaId).toBe(sent.areas[0].id);
+        expect(sent.createdAt).toBe(CREATED.toISOString());
+    });
+
+    it('sends nothing when the layout did not change', async () => {
+        const fetchMock = respond(new Response('{}'));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(saveSharedSchema(FILE, served)).rejects.toBeInstanceOf(
+            NoLayoutChangesError
         );
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('fails with the server message', async () => {
         vi.stubGlobal(
             'fetch',
-            vi.fn().mockResolvedValue(
+            respond(
                 new Response(JSON.stringify({ error: 'unknown schema' }), {
                     status: 404,
                 })
             )
         );
 
-        await expect(
-            saveSharedSchema('nope.chartdb.json', diagram)
-        ).rejects.toThrow('unknown schema');
+        await expect(saveSharedSchema(FILE, edited)).rejects.toThrow(
+            'unknown schema'
+        );
     });
 });

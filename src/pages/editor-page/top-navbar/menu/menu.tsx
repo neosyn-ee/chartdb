@@ -29,6 +29,7 @@ import { useLocalConfig } from '@/hooks/use-local-config';
 import { useNavigate } from 'react-router-dom';
 import { useAlert } from '@/context/alert-context/alert-context';
 import {
+    NoLayoutChangesError,
     saveSharedSchema,
     sharedSchemaFileOf,
 } from '@/lib/shared-schemas/save-shared-schema';
@@ -91,6 +92,13 @@ export const Menu: React.FC<MenuProps> = () => {
                 onAction: () => window.open(url, '_blank', 'noopener'),
             });
         } catch (error) {
+            if (error instanceof NoLayoutChangesError) {
+                showAlert({
+                    title: t('save_to_github_alert.no_changes'),
+                    closeLabel: t('save_to_github_alert.close'),
+                });
+                return;
+            }
             showAlert({
                 title: t('save_to_github_alert.failed_title'),
                 description:
