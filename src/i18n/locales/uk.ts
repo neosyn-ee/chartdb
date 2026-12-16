@@ -17,6 +17,7 @@ export const uk: LanguageTranslation = {
                 new: 'Нова...',
                 browse: 'Усі бази даних...',
                 save: 'Зберегти',
+                save_to_github: 'Save to GitHub',
                 import: 'Імпорт бази даних',
                 export_sql: 'Експорт SQL',
                 export_as: 'Експортувати як',
@@ -62,6 +63,15 @@ export const uk: LanguageTranslation = {
                 'Цю дію не можна скасувати. Це призведе до остаточного видалення діаграми.',
             cancel: 'Скасувати',
             delete: 'Видалити',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

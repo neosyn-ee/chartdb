@@ -17,6 +17,7 @@ export const ko_KR: LanguageTranslation = {
                 new: '새로 만들기...',
                 browse: '모든 데이터베이스...',
                 save: '저장',
+                save_to_github: 'Save to GitHub',
                 import: '데이터베이스 가져오기',
                 export_sql: 'SQL로 저장',
                 export_as: '다른 형식으로 저장',
@@ -63,6 +64,15 @@ export const ko_KR: LanguageTranslation = {
                 '이 작업은 되돌릴 수 없으며 다이어그램이 영구적으로 삭제됩니다.',
             cancel: '취소',
             delete: '삭제',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

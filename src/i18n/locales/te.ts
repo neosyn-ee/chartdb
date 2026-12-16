@@ -17,6 +17,7 @@ export const te: LanguageTranslation = {
                 new: 'కొత్తది...',
                 browse: 'అన్ని డేటాబేస్‌లు...',
                 save: 'సేవ్',
+                save_to_github: 'Save to GitHub',
                 import: 'డేటాబేస్‌ను దిగుమతి చేసుకోండి',
                 export_sql: 'SQL ఎగుమతి',
                 export_as: 'వగా ఎగుమతి చేయండి',
@@ -64,6 +65,15 @@ export const te: LanguageTranslation = {
                 'ఈ చర్యను తిరిగి చేయలేరు. ఇది చిత్రాన్ని శాశ్వతంగా తొలగిస్తుంది.',
             cancel: 'రద్దు',
             delete: 'తొలగించు',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

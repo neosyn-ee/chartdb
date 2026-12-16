@@ -17,6 +17,7 @@ export const gu: LanguageTranslation = {
                 new: 'નવું...',
                 browse: 'બધા ડેટાબેસ...',
                 save: 'સાચવો',
+                save_to_github: 'Save to GitHub',
                 import: 'ડેટાબેસ આયાત કરો',
                 export_sql: 'SQL નિકાસ કરો',
                 export_as: 'રૂપે નિકાસ કરો',
@@ -64,6 +65,15 @@ export const gu: LanguageTranslation = {
                 'આ ક્રિયા પરત નહીં લઇ શકાય. આ ડાયાગ્રામ કાયમ માટે કાઢી નાખવામાં આવશે.',
             cancel: 'રદ કરો',
             delete: 'કાઢી નાખો',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

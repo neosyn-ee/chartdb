@@ -17,6 +17,7 @@ export const en = {
                 new: 'New...',
                 browse: 'All Databases...',
                 save: 'Save',
+                save_to_github: 'Save to GitHub',
                 import: 'Import',
                 export_sql: 'Export SQL',
                 export_as: 'Export as',
@@ -62,6 +63,15 @@ export const en = {
                 'This action cannot be undone. This will permanently delete the diagram.',
             cancel: 'Cancel',
             delete: 'Delete',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

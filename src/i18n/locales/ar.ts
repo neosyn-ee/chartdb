@@ -17,6 +17,7 @@ export const ar: LanguageTranslation = {
                 new: 'جديد...',
                 browse: 'جميع قواعد البيانات...',
                 save: 'حفظ',
+                save_to_github: 'Save to GitHub',
                 import: 'استيراد قاعدة بيانات',
                 export_sql: 'SQL تصدير',
                 export_as: 'تصدير كـ',
@@ -63,6 +64,15 @@ export const ar: LanguageTranslation = {
                 '.لا يمكن التراجع عن هذا الإجراء. سيتم حذف الرسم البياني بشكل دائم',
             cancel: 'إلغاء',
             delete: 'حذف',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

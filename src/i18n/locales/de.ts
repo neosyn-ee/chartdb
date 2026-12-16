@@ -17,6 +17,7 @@ export const de: LanguageTranslation = {
                 new: 'Neu...',
                 browse: 'Alle Datenbanken...',
                 save: 'Speichern',
+                save_to_github: 'Save to GitHub',
                 import: 'Datenbank importieren',
                 export_sql: 'SQL exportieren',
                 export_as: 'Exportieren als',
@@ -63,6 +64,15 @@ export const de: LanguageTranslation = {
                 'Diese Aktion kann nicht rückgängig gemacht werden. Das Diagramm wird dauerhaft gelöscht.',
             cancel: 'Abbrechen',
             delete: 'Löschen',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

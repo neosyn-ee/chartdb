@@ -17,6 +17,7 @@ export const id_ID: LanguageTranslation = {
                 new: 'Baru...',
                 browse: 'Semua database...',
                 save: 'Simpan',
+                save_to_github: 'Save to GitHub',
                 import: 'Impor Database',
                 export_sql: 'Ekspor SQL',
                 export_as: 'Ekspor Sebagai',
@@ -63,6 +64,15 @@ export const id_ID: LanguageTranslation = {
                 'Tindakan ini tidak dapat dibatalkan. Diagram akan dihapus secara permanen.',
             cancel: 'Batal',
             delete: 'Hapus',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {
