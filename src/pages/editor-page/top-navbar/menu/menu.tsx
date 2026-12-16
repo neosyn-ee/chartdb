@@ -73,7 +73,7 @@ export const Menu: React.FC<MenuProps> = () => {
         navigate('/');
     }, [deleteDiagram, navigate]);
 
-    const { canSaveToGitHub, saveToGitHub } = useSaveToGitHub();
+    const { saveToGitHub } = useSaveToGitHub();
 
     const createNewDiagram = () => {
         openCreateDiagramDialog();
@@ -178,11 +178,9 @@ export const Menu: React.FC<MenuProps> = () => {
                             }
                         </MenubarShortcut>
                     </MenubarItem>
-                    {canSaveToGitHub ? (
-                        <MenubarItem onClick={saveToGitHub}>
-                            {t('menu.actions.save_to_github')}
-                        </MenubarItem>
-                    ) : null}
+                    <MenubarItem onClick={saveToGitHub}>
+                        {t('menu.actions.save_to_github')}
+                    </MenubarItem>
                     <MenubarSeparator />
                     <MenubarSub>
                         <MenubarSubTrigger>

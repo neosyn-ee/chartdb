@@ -11,8 +11,7 @@ import { useSaveToGitHub } from '@/hooks/use-save-to-github';
 
 export const SaveToGitHubButton: React.FC = () => {
     const { t } = useTranslation();
-    const { canSaveToGitHub, saveToGitHub } = useSaveToGitHub();
-    if (!canSaveToGitHub) return null;
+    const { saveToGitHub } = useSaveToGitHub();
 
     const label = t('menu.actions.save_to_github');
     return (

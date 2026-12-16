@@ -73,6 +73,7 @@ export const ru: LanguageTranslation = {
             close: 'Close',
             failed_title: 'Could not save to GitHub',
             no_changes: 'No layout changes to save',
+            name_prompt: 'Project name for the new shared schema',
         },
 
         clear_diagram_alert: {
