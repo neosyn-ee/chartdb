@@ -615,7 +615,9 @@ export const ImportDatabase: React.FC<ImportDatabaseProps> = ({
                         </Button>
                     )}
                     {isDesktop ? (
-                        <ZoomableImage src="/load-new-db-instructions.gif">
+                        <ZoomableImage
+                            src={`${import.meta.env.BASE_URL}load-new-db-instructions.gif`}
+                        >
                             <Button type="button" variant="link">
                                 {t(
                                     'new_diagram_dialog.import_database.instructions_link'
@@ -697,7 +699,9 @@ export const ImportDatabase: React.FC<ImportDatabaseProps> = ({
                     )}
 
                     {!isDesktop ? (
-                        <ZoomableImage src="/load-new-db-instructions.gif">
+                        <ZoomableImage
+                            src={`${import.meta.env.BASE_URL}load-new-db-instructions.gif`}
+                        >
                             <Button type="button" variant="link">
                                 {t(
                                     'new_diagram_dialog.import_database.instructions_link'
