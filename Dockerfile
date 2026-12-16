@@ -5,6 +5,8 @@ ARG VITE_OPENAI_API_ENDPOINT
 ARG VITE_LLM_MODEL_NAME
 ARG VITE_HIDE_CHARTDB_CLOUD
 ARG VITE_DISABLE_ANALYTICS
+# Subpath the app is served under (e.g. /db/); declared so `npm run build` sees it.
+ARG VITE_BASE=/
 
 WORKDIR /usr/src/app
 
