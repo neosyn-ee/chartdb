@@ -91,7 +91,16 @@ export const cloneTable = (
         throw new Error('Table id not found');
     }
 
-    const newTable: DBTable = { ...table, id: tableId };
+    const newTable: DBTable = {
+        ...table,
+        id: tableId,
+        // Areas get new ids too; without the remap tables fall out of their
+        // area on every JSON export/import. A single-table clone (area not in
+        // the map) stays in the same area.
+        ...(table.parentAreaId && {
+            parentAreaId: getNewId(table.parentAreaId) ?? table.parentAreaId,
+        }),
+    };
     newTable.fields = table.fields
         .map((field): DBField | null => {
             const id = getNewId(field.id);
