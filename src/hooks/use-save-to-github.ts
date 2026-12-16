@@ -4,11 +4,14 @@ import { useChartDB } from '@/hooks/use-chartdb';
 import { useAlert } from '@/context/alert-context/alert-context';
 import {
     NoLayoutChangesError,
+    saveNewSchema,
     saveSharedSchema,
+    schemaFileFor,
     sharedSchemaFileOf,
 } from '@/lib/shared-schemas/save-shared-schema';
 
-// Only diagrams mirrored from the shared schemas/ folder can go back.
+// A diagram mirrored from schemas/ sends back its layout; one made in this
+// browser is added as a new file, under a project name asked once.
 export const useSaveToGitHub = () => {
     const { currentDiagram } = useChartDB();
     const { showAlert } = useAlert();
@@ -16,9 +19,19 @@ export const useSaveToGitHub = () => {
     const sharedFile = sharedSchemaFileOf(currentDiagram.id);
 
     const saveToGitHub = useCallback(async () => {
-        if (!sharedFile) return;
+        const file =
+            sharedFile ??
+            schemaFileFor(
+                window.prompt(
+                    t('save_to_github_alert.name_prompt'),
+                    currentDiagram.name
+                ) ?? ''
+            );
+        if (!file) return;
         try {
-            const url = await saveSharedSchema(sharedFile, currentDiagram);
+            const url = sharedFile
+                ? await saveSharedSchema(file, currentDiagram)
+                : await saveNewSchema(file, currentDiagram);
             showAlert({
                 title: t('save_to_github_alert.done_title'),
                 description: t('save_to_github_alert.done_description'),
@@ -43,5 +56,5 @@ export const useSaveToGitHub = () => {
         }
     }, [sharedFile, currentDiagram, showAlert, t]);
 
-    return { canSaveToGitHub: !!sharedFile, saveToGitHub };
+    return { saveToGitHub };
 };

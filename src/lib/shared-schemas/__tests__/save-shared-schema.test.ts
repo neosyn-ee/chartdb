@@ -5,7 +5,9 @@ import { DatabaseType } from '@/lib/domain/database-type';
 import { toSharedFile } from '../merge-layout';
 import {
     NoLayoutChangesError,
+    saveNewSchema,
     saveSharedSchema,
+    schemaFileFor,
     sharedSchemaFileOf,
 } from '../save-shared-schema';
 import { SYNC_STATE_KEY } from '../sync-shared-schemas';
@@ -164,5 +166,41 @@ describe('saveSharedSchema', () => {
         await expect(saveSharedSchema(FILE, edited)).rejects.toThrow(
             'unknown schema'
         );
+    });
+});
+
+describe('schemaFileFor', () => {
+    it('turns a project name into a schemas/ file name', () => {
+        expect(schemaFileFor(' Warehouse DB! ')).toBe(
+            'warehouse-db.chartdb.json'
+        );
+    });
+
+    it('is undefined when nothing usable is left', () => {
+        expect(schemaFileFor(' ?! ')).toBeUndefined();
+    });
+});
+
+describe('saveNewSchema', () => {
+    it('adds the whole diagram as a new shared file', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(
+                new Response(JSON.stringify({ pull_request: 'https://pr/2' }))
+            );
+        vi.stubGlobal('fetch', fetchMock);
+
+        expect(await saveNewSchema('warehouse.chartdb.json', edited)).toBe(
+            'https://pr/2'
+        );
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('/api/schemas/warehouse.chartdb.json?new=1');
+        expect(init.method).toBe('PUT');
+        const sent = JSON.parse(init.body);
+        expect(sent.tables).toHaveLength(2);
+        expect(sent.areas.map((a: { name: string }) => a.name)).toEqual([
+            'Core',
+        ]);
     });
 });
