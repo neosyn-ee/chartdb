@@ -96,6 +96,38 @@ describe('mergeLayout', () => {
         expect(mergeLayout(generated, previous).tables?.[0].x).toBe(10);
     });
 
+    it('keeps the areas in the order of the generated file', () => {
+        // The browser lists areas by their random ids, not as the file has them.
+        const area = (id: string, name: string) => ({
+            id,
+            name,
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            color: '#fff',
+        });
+        const served = diagram({
+            areas: [area('1', 'Tenancy'), area('2', 'Eventi')],
+            tables: [
+                table('tenant', { parentAreaId: '1' }),
+                table('event', { parentAreaId: '2' }),
+            ],
+        });
+        const browser = diagram({
+            areas: [area('zz', 'Eventi'), area('aa', 'Tenancy')],
+            tables: [
+                table('tenant', { parentAreaId: 'aa' }),
+                table('event', { parentAreaId: 'zz' }),
+            ],
+        });
+
+        const merged = mergeLayout(served, browser);
+
+        expect(merged.areas?.map((a) => a.name)).toEqual(['Tenancy', 'Eventi']);
+        expect(hasSameContent(served, merged)).toBe(true);
+    });
+
     it('drops tables that no longer exist', () => {
         const previous = diagram({ tables: [table('user'), table('legacy')] });
         const generated = diagram({ tables: [table('user')] });

@@ -26,6 +26,19 @@ const tableKey = (table: Pick<DBTable, 'schema' | 'name'>) =>
 const pickLayout = (table: DBTable): Partial<DBTable> =>
     Object.fromEntries(LAYOUT_KEYS.map((key) => [key, table[key]]));
 
+// The browser lists areas and notes by their random ids: keep the order of the
+// generated file so a save does not reshuffle them. New ones go last.
+const inOrderOf = <T>(
+    items: T[] | undefined,
+    reference: T[] | undefined,
+    key: (item: T) => string
+): T[] | undefined => {
+    if (!items) return items;
+    const rank = new Map((reference ?? []).map((item, i) => [key(item), i]));
+    const position = (item: T) => rank.get(key(item)) ?? rank.size;
+    return [...items].sort((a, b) => position(a) - position(b));
+};
+
 export const mergeLayout = (
     generated: Diagram,
     previous?: Diagram
@@ -39,8 +52,8 @@ export const mergeLayout = (
     return {
         ...generated,
         name: previous.name,
-        areas: previous.areas,
-        notes: previous.notes,
+        areas: inOrderOf(previous.areas, generated.areas, (a) => a.name),
+        notes: inOrderOf(previous.notes, generated.notes, (n) => n.content),
         tables: (generated.tables ?? []).map((table) => {
             const old = placed.get(tableKey(table));
             return old ? { ...table, ...pickLayout(old) } : table;
