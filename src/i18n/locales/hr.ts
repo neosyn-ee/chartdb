@@ -17,6 +17,7 @@ export const hr: LanguageTranslation = {
                 new: 'Novi...',
                 browse: 'Sve baze podataka...',
                 save: 'Spremi',
+                save_to_github: 'Save to GitHub',
                 import: 'Uvezi',
                 export_sql: 'Izvezi SQL',
                 export_as: 'Izvezi kao',
@@ -62,6 +63,15 @@ export const hr: LanguageTranslation = {
                 'Ova radnja se ne može poništiti. Ovo će trajno izbrisati dijagram.',
             cancel: 'Odustani',
             delete: 'Izbriši',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

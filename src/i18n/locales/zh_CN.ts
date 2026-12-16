@@ -17,6 +17,7 @@ export const zh_CN: LanguageTranslation = {
                 new: '新建...',
                 browse: '所有数据库...',
                 save: '保存',
+                save_to_github: 'Save to GitHub',
                 import: '导入数据库',
                 export_sql: '导出 SQL 语句',
                 export_as: '导出为',
@@ -62,6 +63,15 @@ export const zh_CN: LanguageTranslation = {
             description: '此操作无法撤销。这将永久删除关系图。',
             cancel: '取消',
             delete: '删除',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

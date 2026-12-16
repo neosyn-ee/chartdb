@@ -17,6 +17,7 @@ export const fr: LanguageTranslation = {
                 new: 'Nouveau...',
                 browse: 'Toutes les bases de données...',
                 save: 'Enregistrer',
+                save_to_github: 'Save to GitHub',
                 import: 'Importer Base de Données',
                 export_sql: 'Exporter SQL',
                 export_as: 'Exporter en tant que',
@@ -62,6 +63,15 @@ export const fr: LanguageTranslation = {
                 'Cette action est irréversible. Cela supprimera définitivement le diagramme.',
             cancel: 'Annuler',
             delete: 'Supprimer',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

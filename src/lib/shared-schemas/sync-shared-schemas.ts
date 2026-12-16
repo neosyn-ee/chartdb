@@ -7,7 +7,7 @@ import { diagramFromJSONInput } from '@/lib/export-import-utils';
 // diagram are replaced when its file changes.
 
 export const SHARED_SCHEMA_SUFFIX = '.chartdb.json';
-const SYNC_STATE_KEY = 'chartdb-shared-schemas';
+export const SYNC_STATE_KEY = 'chartdb-shared-schemas';
 const SCHEMAS_URL = `${import.meta.env.BASE_URL}schemas/`;
 
 export interface SharedSchemaFile {
@@ -21,6 +21,9 @@ interface SyncedSchema {
 }
 
 export type SyncState = Record<string, SyncedSchema>;
+
+export const readSyncState = (): SyncState =>
+    JSON.parse(localStorage.getItem(SYNC_STATE_KEY) ?? '{}');
 
 interface DiagramStorage {
     addDiagram: (params: { diagram: Diagram }) => Promise<void>;
@@ -97,12 +100,9 @@ let syncing: Promise<void> | undefined;
 export const syncSharedSchemasOnce = (storage: DiagramStorage): Promise<void> =>
     (syncing ??= (async () => {
         try {
-            const state: SyncState = JSON.parse(
-                localStorage.getItem(SYNC_STATE_KEY) ?? '{}'
-            );
             const next = await syncSharedSchemas({
                 ...storage,
-                state,
+                state: readSyncState(),
                 listFiles: async () => JSON.parse(await fetchText(SCHEMAS_URL)),
                 readFile: (name) =>
                     fetchText(`${SCHEMAS_URL}${encodeURIComponent(name)}`),

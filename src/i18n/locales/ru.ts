@@ -17,6 +17,7 @@ export const ru: LanguageTranslation = {
                 new: 'Новая...',
                 browse: 'Все базы данных...',
                 save: 'Сохранить',
+                save_to_github: 'Save to GitHub',
                 import: 'Импортировать базу данных',
                 export_sql: 'Экспорт SQL',
                 export_as: 'Экспортировать как',
@@ -62,6 +63,15 @@ export const ru: LanguageTranslation = {
                 'Это действие нельзя отменить. Это навсегда удалит диаграмму.',
             cancel: 'Отменить',
             delete: 'Удалить',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

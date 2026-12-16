@@ -17,6 +17,7 @@ export const bn: LanguageTranslation = {
                 new: 'নতুন...',
                 browse: 'সমস্ত ডেটাবেস...',
                 save: 'সংরক্ষণ করুন',
+                save_to_github: 'Save to GitHub',
                 import: 'ডাটাবেস আমদানি করুন',
                 export_sql: 'SQL রপ্তানি করুন',
                 export_as: 'রূপে রপ্তানি করুন',
@@ -64,6 +65,15 @@ export const bn: LanguageTranslation = {
                 'এই কাজটি পূর্বাবস্থায় ফিরিয়ে আনা যাবে না। এই ডায়াগ্রাম স্থায়ীভাবে মুছে ফেলা হবে।',
             cancel: 'বাতিল করুন',
             delete: 'মুছুন',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

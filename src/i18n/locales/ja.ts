@@ -17,6 +17,7 @@ export const ja: LanguageTranslation = {
                 new: '新規...',
                 browse: 'すべてのデータベース...',
                 save: '保存',
+                save_to_github: 'Save to GitHub',
                 import: 'データベースをインポート',
                 export_sql: 'SQLをエクスポート',
                 export_as: '形式を指定してエクスポート',
@@ -64,6 +65,15 @@ export const ja: LanguageTranslation = {
                 'この操作は元に戻せません。これによりダイアグラムが永久に削除されます。',
             cancel: 'キャンセル',
             delete: '削除',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

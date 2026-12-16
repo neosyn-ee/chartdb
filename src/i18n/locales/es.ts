@@ -17,6 +17,7 @@ export const es: LanguageTranslation = {
                 new: 'Nuevo...',
                 browse: 'Todas las bases de datos...',
                 save: 'Guardar',
+                save_to_github: 'Save to GitHub',
                 import: 'Importar Base de Datos',
                 export_sql: 'Exportar SQL',
                 export_as: 'Exportar como',
@@ -63,6 +64,15 @@ export const es: LanguageTranslation = {
                 'Esta acción no se puede deshacer. Esto eliminará permanentemente el diagrama.',
             cancel: 'Cancelar',
             delete: 'Eliminar',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

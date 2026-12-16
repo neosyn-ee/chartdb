@@ -17,6 +17,7 @@ export const tr: LanguageTranslation = {
                 new: 'Yeni...',
                 browse: 'Tüm veritabanları...',
                 save: 'Kaydet',
+                save_to_github: 'Save to GitHub',
                 import: 'Veritabanı İçe Aktar',
                 export_sql: 'SQL Olarak Dışa Aktar',
                 export_as: 'Olarak Dışa Aktar',
@@ -64,6 +65,15 @@ export const tr: LanguageTranslation = {
                 'Bu işlem geri alınamaz. Diyagram kalıcı olarak silinecektir.',
             cancel: 'İptal',
             delete: 'Sil',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

@@ -17,6 +17,7 @@ export const vi: LanguageTranslation = {
                 new: 'Mới...',
                 browse: 'Tất cả cơ sở dữ liệu...',
                 save: 'Lưu',
+                save_to_github: 'Save to GitHub',
                 import: 'Nhập cơ sở dữ liệu',
                 export_sql: 'Xuất SQL',
                 export_as: 'Xuất thành',
@@ -63,6 +64,15 @@ export const vi: LanguageTranslation = {
                 'Không thể hoàn tác hành động này. Thao tác này sẽ xóa vĩnh viễn sơ đồ.',
             cancel: 'Hủy',
             delete: 'Xóa',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

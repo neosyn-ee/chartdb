@@ -17,6 +17,7 @@ export const zh_TW: LanguageTranslation = {
                 new: '新增...',
                 browse: '所有資料庫...',
                 save: '儲存',
+                save_to_github: 'Save to GitHub',
                 import: '匯入資料庫',
                 export_sql: '匯出 SQL',
                 export_as: '匯出為特定格式',
@@ -62,6 +63,15 @@ export const zh_TW: LanguageTranslation = {
             description: '此操作無法復原，圖表將被永久刪除。',
             cancel: '取消',
             delete: '刪除',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {

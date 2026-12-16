@@ -17,6 +17,7 @@ export const hi: LanguageTranslation = {
                 new: 'नया...',
                 browse: 'सभी डेटाबेस...',
                 save: 'सहेजें',
+                save_to_github: 'Save to GitHub',
                 import: 'डेटाबेस आयात करें',
                 export_sql: 'SQL निर्यात करें',
                 export_as: 'के रूप में निर्यात करें',
@@ -63,6 +64,15 @@ export const hi: LanguageTranslation = {
                 'यह क्रिया पूर्ववत नहीं की जा सकती। यह आरेख स्थायी रूप से हटा दिया जाएगा।',
             cancel: 'रद्द करें',
             delete: 'हटाएँ',
+        },
+
+        save_to_github_alert: {
+            done_title: 'Pull request opened',
+            done_description:
+                'Your changes become the shared copy once the pull request is merged and deployed.',
+            open: 'Open pull request',
+            close: 'Close',
+            failed_title: 'Could not save to GitHub',
         },
 
         clear_diagram_alert: {
