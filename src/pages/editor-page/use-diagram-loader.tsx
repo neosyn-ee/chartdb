@@ -5,6 +5,7 @@ import { useFullScreenLoader } from '@/hooks/use-full-screen-spinner';
 import { useRedoUndoStack } from '@/hooks/use-redo-undo-stack';
 import { useStorage } from '@/hooks/use-storage';
 import type { Diagram } from '@/lib/domain/diagram';
+import { syncSharedSchemasOnce } from '@/lib/shared-schemas/sync-shared-schemas';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -17,7 +18,7 @@ export const useDiagramLoader = () => {
     const { showLoader, hideLoader } = useFullScreenLoader();
     const { openCreateDiagramDialog, openOpenDiagramDialog } = useDialog();
     const navigate = useNavigate();
-    const { listDiagrams } = useStorage();
+    const { listDiagrams, addDiagram, deleteDiagram } = useStorage();
 
     const currentDiagramLoadingRef = useRef<string | undefined>(undefined);
 
@@ -31,6 +32,10 @@ export const useDiagramLoader = () => {
         }
 
         const loadDefaultDiagram = async () => {
+            // Before choosing what to open: shared diagrams may add the first
+            // one, or replace the one in the URL.
+            await syncSharedSchemasOnce({ addDiagram, deleteDiagram });
+
             if (diagramId) {
                 setInitialDiagram(undefined);
                 showLoader();
@@ -79,6 +84,8 @@ export const useDiagramLoader = () => {
         config,
         navigate,
         listDiagrams,
+        addDiagram,
+        deleteDiagram,
         loadDiagram,
         resetRedoStack,
         resetUndoStack,
