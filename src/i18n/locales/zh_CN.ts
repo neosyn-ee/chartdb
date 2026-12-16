@@ -72,6 +72,7 @@ export const zh_CN: LanguageTranslation = {
             open: 'Open pull request',
             close: 'Close',
             failed_title: 'Could not save to GitHub',
+            no_changes: 'No layout changes to save',
         },
 
         clear_diagram_alert: {

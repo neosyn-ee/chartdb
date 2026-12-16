@@ -8,7 +8,7 @@ import { diagramFromJSONInput } from '@/lib/export-import-utils';
 
 export const SHARED_SCHEMA_SUFFIX = '.chartdb.json';
 export const SYNC_STATE_KEY = 'chartdb-shared-schemas';
-const SCHEMAS_URL = `${import.meta.env.BASE_URL}schemas/`;
+export const SCHEMAS_URL = `${import.meta.env.BASE_URL}schemas/`;
 
 export interface SharedSchemaFile {
     name: string;
@@ -88,7 +88,7 @@ export const syncSharedSchemas = async ({
     return next;
 };
 
-const fetchText = async (url: string): Promise<string> => {
+export const fetchText = async (url: string): Promise<string> => {
     const response = await fetch(url, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
     return response.text();
