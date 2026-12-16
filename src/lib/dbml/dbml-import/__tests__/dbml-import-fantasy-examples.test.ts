@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { importDBMLToDiagram } from '../dbml-import';
+import { DBCustomTypeKind } from '@/lib/domain/db-custom-type';
+import { DatabaseType } from '@/lib/domain/database-type';
 
 describe('DBML Import - Fantasy Examples', () => {
     describe('Magical Academy System', () => {
@@ -148,7 +150,9 @@ Table ranks {
   max_spell_level integer [not null]
 }`;
 
-            const diagram = await importDBMLToDiagram(magicalAcademyDBML);
+            const diagram = await importDBMLToDiagram(magicalAcademyDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             // Verify tables
             expect(diagram.tables).toHaveLength(8);
@@ -176,7 +180,7 @@ Table ranks {
             expect(wizardsTable?.fields).toHaveLength(11);
 
             // Check indexes
-            expect(wizardsTable?.indexes).toHaveLength(2);
+            expect(wizardsTable?.indexes).toHaveLength(3);
             const emailIndex = wizardsTable?.indexes.find((idx) =>
                 idx.name.includes('email')
             );
@@ -365,7 +369,9 @@ Note marketplace_note {
   'This marketplace handles both standard purchases and barter trades'
 }`;
 
-            const diagram = await importDBMLToDiagram(marketplaceDBML);
+            const diagram = await importDBMLToDiagram(marketplaceDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             // Verify tables
             expect(diagram.tables).toHaveLength(7);
@@ -566,7 +572,9 @@ Note quest_system_note {
   'Quest difficulty and status use enums that will be converted to varchar'
 }`;
 
-            const diagram = await importDBMLToDiagram(questSystemDBML);
+            const diagram = await importDBMLToDiagram(questSystemDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             // Verify tables
             expect(diagram.tables).toHaveLength(7);
@@ -610,6 +618,235 @@ Note quest_system_note {
                 (idx) => idx.unique && idx.fieldIds.length === 2
             );
             expect(uniqueAssignmentIndex).toBeDefined();
+        });
+    });
+
+    describe('Enum Support', () => {
+        it('should import enums as customTypes', async () => {
+            const dbmlWithEnums = `
+// Test DBML with various enum definitions
+enum job_status {
+  created [note: 'Waiting to be processed']
+  running
+  done
+  failure
+}
+
+// Enum with schema
+enum hr.employee_type {
+  full_time
+  part_time
+  contractor
+  intern
+}
+
+// Enum with special characters and spaces
+enum grade {
+  "A+"
+  "A"
+  "A-"
+  "Not Yet Set"
+}
+
+Table employees {
+  id integer [pk]
+  name varchar(200) [not null]
+  status job_status
+  type hr.employee_type
+  performance_grade grade
+  created_at timestamp [default: 'now()']
+}
+
+Table projects {
+  id integer [pk]
+  name varchar(300) [not null]
+  status job_status [not null]
+  priority enum // inline enum without values - will be converted to varchar
+}`;
+
+            const diagram = await importDBMLToDiagram(dbmlWithEnums, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
+
+            // Verify customTypes are created for enums
+            expect(diagram.customTypes).toBeDefined();
+            expect(diagram.customTypes).toHaveLength(3); // job_status, hr.employee_type, grade
+
+            // Check job_status enum (PostgreSQL default schema is 'public')
+            const jobStatusEnum = diagram.customTypes?.find(
+                (ct) => ct.name === 'job_status' && ct.schema === 'public'
+            );
+            expect(jobStatusEnum).toBeDefined();
+            expect(jobStatusEnum?.kind).toBe(DBCustomTypeKind.enum);
+            expect(jobStatusEnum?.values).toEqual([
+                'created',
+                'running',
+                'done',
+                'failure',
+            ]);
+
+            // Check hr.employee_type enum with schema
+            const employeeTypeEnum = diagram.customTypes?.find(
+                (ct) => ct.name === 'employee_type' && ct.schema === 'hr'
+            );
+            expect(employeeTypeEnum).toBeDefined();
+            expect(employeeTypeEnum?.kind).toBe(DBCustomTypeKind.enum);
+            expect(employeeTypeEnum?.values).toEqual([
+                'full_time',
+                'part_time',
+                'contractor',
+                'intern',
+            ]);
+
+            // Check grade enum with quoted values (PostgreSQL default schema is 'public')
+            const gradeEnum = diagram.customTypes?.find(
+                (ct) => ct.name === 'grade' && ct.schema === 'public'
+            );
+            expect(gradeEnum).toBeDefined();
+            expect(gradeEnum?.kind).toBe(DBCustomTypeKind.enum);
+            expect(gradeEnum?.values).toEqual(['A+', 'A', 'A-', 'Not Yet Set']);
+
+            // Verify tables are created
+            expect(diagram.tables).toHaveLength(2);
+
+            // Check that enum fields in tables reference the custom types
+            const employeesTable = diagram.tables?.find(
+                (t) => t.name === 'employees'
+            );
+            const statusField = employeesTable?.fields.find(
+                (f) => f.name === 'status'
+            );
+            const typeField = employeesTable?.fields.find(
+                (f) => f.name === 'type'
+            );
+            const gradeField = employeesTable?.fields.find(
+                (f) => f.name === 'performance_grade'
+            );
+
+            // Verify fields have correct types
+            expect(statusField?.type.id).toBe('job_status');
+            expect(typeField?.type.id).toBe('employee_type');
+            expect(gradeField?.type.id).toBe('grade');
+
+            // Check inline enum was converted to varchar
+            const projectsTable = diagram.tables?.find(
+                (t) => t.name === 'projects'
+            );
+            const priorityField = projectsTable?.fields.find(
+                (f) => f.name === 'priority'
+            );
+            expect(priorityField?.type.id).toBe('varchar');
+        });
+
+        it('should handle enum values with notes', async () => {
+            const dbmlWithEnumNotes = `
+enum order_status {
+  pending [note: 'Order has been placed but not confirmed']
+  confirmed [note: 'Payment received and order confirmed']
+  shipped [note: 'Order has been dispatched']
+  delivered [note: 'Order delivered to customer']
+  cancelled [note: 'Order cancelled by customer or system']
+}
+
+Table orders {
+  id integer [pk]
+  status order_status [not null]
+}`;
+
+            const diagram = await importDBMLToDiagram(dbmlWithEnumNotes, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
+
+            // Verify enum is created
+            expect(diagram.customTypes).toHaveLength(1);
+
+            const orderStatusEnum = diagram.customTypes?.[0];
+            expect(orderStatusEnum?.name).toBe('order_status');
+            expect(orderStatusEnum?.kind).toBe(DBCustomTypeKind.enum);
+            expect(orderStatusEnum?.values).toEqual([
+                'pending',
+                'confirmed',
+                'shipped',
+                'delivered',
+                'cancelled',
+            ]);
+        });
+
+        it('should handle multiple schemas with same enum names', async () => {
+            const dbmlWithSameEnumNames = `
+// Public schema status enum
+enum status {
+  active
+  inactive
+  deleted
+}
+
+// Admin schema status enum with different values
+enum admin.status {
+  pending_approval
+  approved
+  rejected
+  suspended
+}
+
+Table public.users {
+  id integer [pk]
+  status status
+}
+
+Table admin.users {
+  id integer [pk]
+  status admin.status
+}`;
+
+            const diagram = await importDBMLToDiagram(dbmlWithSameEnumNames, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
+
+            // Verify both enums are created
+            expect(diagram.customTypes).toHaveLength(2);
+
+            // Check public.status enum (PostgreSQL default schema is 'public')
+            const publicStatusEnum = diagram.customTypes?.find(
+                (ct) => ct.name === 'status' && ct.schema === 'public'
+            );
+            expect(publicStatusEnum).toBeDefined();
+            expect(publicStatusEnum?.values).toEqual([
+                'active',
+                'inactive',
+                'deleted',
+            ]);
+
+            // Check admin.status enum
+            const adminStatusEnum = diagram.customTypes?.find(
+                (ct) => ct.name === 'status' && ct.schema === 'admin'
+            );
+            expect(adminStatusEnum).toBeDefined();
+            expect(adminStatusEnum?.values).toEqual([
+                'pending_approval',
+                'approved',
+                'rejected',
+                'suspended',
+            ]);
+
+            // Verify fields reference correct enums
+            // Note: 'public' schema is the default for PostgreSQL
+            const publicUsersTable = diagram.tables?.find(
+                (t) => t.name === 'users' && t.schema === 'public'
+            );
+            const adminUsersTable = diagram.tables?.find(
+                (t) => t.name === 'users' && t.schema === 'admin'
+            );
+
+            const publicStatusField = publicUsersTable?.fields.find(
+                (f) => f.name === 'status'
+            );
+            const adminStatusField = adminUsersTable?.fields.find(
+                (f) => f.name === 'status'
+            );
+
+            expect(publicStatusField?.type.id).toBe('status');
+            expect(adminStatusField?.type.id).toBe('status');
         });
     });
 
@@ -667,7 +904,9 @@ Note dragon_note {
   'Dragons are very protective of their hoards!'
 }`;
 
-            const diagram = await importDBMLToDiagram(edgeCaseDBML);
+            const diagram = await importDBMLToDiagram(edgeCaseDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             // Verify preprocessing worked
             expect(diagram.tables).toHaveLength(2);
@@ -696,7 +935,7 @@ Note dragon_note {
             expect(hoardsTable).toBeDefined();
 
             // Verify all indexes are imported correctly
-            expect(hoardsTable?.indexes).toHaveLength(3); // Should have 3 indexes as defined in DBML
+            expect(hoardsTable?.indexes).toHaveLength(4); // 3 from DBML + 1 implicit PK index
 
             // Verify named indexes
             const uniqueDragonIndex = hoardsTable?.indexes.find(
@@ -732,7 +971,9 @@ Note dragon_note {
 
         it('should handle empty DBML gracefully', async () => {
             const emptyDBML = '';
-            const diagram = await importDBMLToDiagram(emptyDBML);
+            const diagram = await importDBMLToDiagram(emptyDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             expect(diagram.tables).toHaveLength(0);
             expect(diagram.relationships).toHaveLength(0);
@@ -745,7 +986,9 @@ Note dragon_note {
 /* Multi-line
    comment */
 `;
-            const diagram = await importDBMLToDiagram(commentOnlyDBML);
+            const diagram = await importDBMLToDiagram(commentOnlyDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             expect(diagram.tables).toHaveLength(0);
             expect(diagram.relationships).toHaveLength(0);
@@ -756,7 +999,9 @@ Note dragon_note {
 Table empty_table {
   id int
 }`;
-            const diagram = await importDBMLToDiagram(minimalDBML);
+            const diagram = await importDBMLToDiagram(minimalDBML, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             expect(diagram.tables).toHaveLength(1);
             expect(diagram.tables?.[0]?.fields).toHaveLength(1);
@@ -772,7 +1017,9 @@ Table "aa"."users" {
 Table "bb"."users" {
   id integer [primary key]
 }`;
-            const diagram = await importDBMLToDiagram(dbml);
+            const diagram = await importDBMLToDiagram(dbml, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             expect(diagram.tables).toHaveLength(2);
 
@@ -827,7 +1074,7 @@ Table "public_2"."posts" {
   "id" varchar(500) [pk]
   "title" varchar(500)
   "content" text
-  "user_id" varchar(500) [ref: < "public"."users"."id"]
+  "user_id" varchar(500) [ref: > "public"."users"."id"]
   "created_at" timestamp
 
   Indexes {
@@ -839,19 +1086,22 @@ Table "public_2"."posts" {
 Table "public_3"."comments" {
   "id" varchar(500) [pk]
   "content" text
-  "post_id" varchar(500) [ref: < "public_2"."posts"."id"]
-  "user_id" varchar(500) [ref: < "public"."users"."id"]
+  "post_id" varchar(500) [ref: > "public_2"."posts"."id"]
+  "user_id" varchar(500) [ref: > "public"."users"."id"]
   "created_at" timestamp
 
   Indexes {
     id [unique, name: "public_3_index_1"]
   }
 }`;
-            const diagram = await importDBMLToDiagram(dbml);
+            const diagram = await importDBMLToDiagram(dbml, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
 
             // Verify tables
             expect(diagram.tables).toHaveLength(3);
 
+            // Note: 'public' schema is converted to empty string
             const usersTable = diagram.tables?.find(
                 (t) => t.name === 'users' && t.schema === 'public'
             );
@@ -894,7 +1144,7 @@ Table "public_3"."comments" {
             ).toBe('timestamp');
 
             // Check posts indexes thoroughly
-            expect(postsTable?.indexes).toHaveLength(2);
+            expect(postsTable?.indexes).toHaveLength(3);
 
             // Index 1: Composite unique index on (content, user_id)
             const compositeIndex = postsTable?.indexes.find(
@@ -929,7 +1179,7 @@ Table "public_3"."comments" {
 
             // Check comments table
             expect(commentsTable?.fields).toHaveLength(5);
-            expect(commentsTable?.indexes).toHaveLength(1);
+            expect(commentsTable?.indexes).toHaveLength(2);
 
             // Index: Unique index on id
             const idIndex = commentsTable?.indexes.find(
@@ -1019,6 +1269,53 @@ Table "public_3"."comments" {
                     r.sourceSchema !== undefined && r.targetSchema !== undefined
             );
             expect(relationshipsHaveSchemas).toBe(true);
+        });
+    });
+
+    describe('Notes Support', () => {
+        it('should import table with note', async () => {
+            const dbmlWithTableNote = `
+Table products {
+  id integer [pk]
+  name varchar(100)
+  Note: 'This table stores product information'
+}`;
+
+            const diagram = await importDBMLToDiagram(dbmlWithTableNote, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
+
+            expect(diagram.tables).toHaveLength(1);
+            const productsTable = diagram.tables?.[0];
+            expect(productsTable?.name).toBe('products');
+            expect(productsTable?.comments).toBe(
+                'This table stores product information'
+            );
+        });
+
+        it('should import field with note', async () => {
+            const dbmlWithFieldNote = `
+Table orders {
+  id integer [pk]
+  total numeric(10,2) [note: 'Order total including tax']
+}`;
+
+            const diagram = await importDBMLToDiagram(dbmlWithFieldNote, {
+                databaseType: DatabaseType.POSTGRESQL,
+            });
+
+            expect(diagram.tables).toHaveLength(1);
+            const ordersTable = diagram.tables?.[0];
+            expect(ordersTable?.fields).toHaveLength(2);
+
+            const totalField = ordersTable?.fields.find(
+                (f) => f.name === 'total'
+            );
+
+            // Field notes should be imported
+            expect(totalField).toBeDefined();
+            expect(totalField?.name).toBe('total');
+            expect(totalField?.comments).toBe('Order total including tax');
         });
     });
 });

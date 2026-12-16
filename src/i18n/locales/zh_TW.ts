@@ -2,17 +2,25 @@ import type { LanguageMetadata, LanguageTranslation } from '../types';
 
 export const zh_TW: LanguageTranslation = {
     translation: {
+        editor_sidebar: {
+            new_diagram: '新建',
+            browse: '開啟',
+            tables: '表格',
+            refs: 'Refs',
+            dependencies: '相依性',
+            custom_types: '自定義類型',
+            visuals: '視覺效果',
+        },
         menu: {
-            file: {
-                file: '檔案',
-                new: '新增',
-                open: '開啟',
+            actions: {
+                actions: '操作',
+                new: '新增...',
+                browse: '所有資料庫...',
                 save: '儲存',
                 import: '匯入資料庫',
                 export_sql: '匯出 SQL',
                 export_as: '匯出為特定格式',
-                delete_diagram: '刪除圖表',
-                exit: '退出',
+                delete_diagram: '刪除',
             },
             edit: {
                 edit: '編輯',
@@ -29,6 +37,7 @@ export const zh_TW: LanguageTranslation = {
                 hide_field_attributes: '隱藏欄位屬性',
                 show_field_attributes: '顯示欄位屬性',
                 zoom_on_scroll: '滾動縮放',
+                show_views: '資料庫檢視',
                 theme: '主題',
                 show_dependencies: '顯示相依性',
                 hide_dependencies: '隱藏相依性',
@@ -63,19 +72,10 @@ export const zh_TW: LanguageTranslation = {
         },
 
         reorder_diagram_alert: {
-            title: '重新排列圖表',
+            title: '自動排列圖表',
             description: '此操作將重新排列圖表中的所有表格。是否繼續？',
-            reorder: '重新排列',
+            reorder: '自動排列',
             cancel: '取消',
-        },
-
-        multiple_schemas_alert: {
-            title: '多重 Schema',
-            description:
-                '此圖表中包含 {{schemasCount}} 個 Schema，目前顯示：{{formattedSchemas}}。',
-            // TODO: Translate
-            show_me: 'Show me',
-            none: '無',
         },
 
         copy_to_clipboard_toast: {
@@ -112,14 +112,11 @@ export const zh_TW: LanguageTranslation = {
         copied: '已複製！',
 
         side_panel: {
-            schema: 'Schema:',
-            filter_by_schema: '依 Schema 篩選',
-            search_schema: '搜尋 Schema...',
-            no_schemas_found: '未找到 Schema。',
             view_all_options: '顯示所有選項...',
             tables_section: {
                 tables: '表格',
                 add_table: '新增表格',
+                add_view: '新增檢視',
                 filter: '篩選',
                 collapse: '全部摺疊',
                 // TODO: Translate
@@ -128,16 +125,20 @@ export const zh_TW: LanguageTranslation = {
                 // TODO: Translate
                 show_list: 'Show Table List',
                 show_dbml: 'Show DBML Editor',
+                all_hidden: '所有表格已隱藏',
+                show_all: '顯示全部',
 
                 table: {
                     fields: '欄位',
                     nullable: '可為 NULL?',
                     primary_key: '主鍵',
                     indexes: '索引',
+                    check_constraints: '檢查約束',
                     comments: '註解',
                     no_comments: '無註解',
                     add_field: '新增欄位',
                     add_index: '新增索引',
+                    add_check: '新增檢查',
                     index_select_fields: '選擇欄位',
                     no_types_found: '未找到類型',
                     field_name: '名稱',
@@ -145,6 +146,7 @@ export const zh_TW: LanguageTranslation = {
                     field_actions: {
                         title: '欄位屬性',
                         unique: '唯一',
+                        auto_increment: '自動遞增',
                         comments: '註解',
                         no_comments: '無註解',
                         delete_field: '刪除欄位',
@@ -160,7 +162,13 @@ export const zh_TW: LanguageTranslation = {
                         title: '索引屬性',
                         name: '名稱',
                         unique: '唯一',
+                        index_type: '索引類型',
                         delete_index: '刪除索引',
+                    },
+                    check_constraint_actions: {
+                        title: '檢查約束',
+                        expression: '運算式',
+                        delete: '刪除檢查約束',
                     },
                     table_actions: {
                         title: '表格操作',
@@ -176,31 +184,27 @@ export const zh_TW: LanguageTranslation = {
                     description: '請新增表格以開始',
                 },
             },
-            relationships_section: {
-                relationships: '關聯',
+            refs_section: {
+                refs: 'Refs',
                 filter: '篩選',
-                add_relationship: '新增關聯',
                 collapse: '全部摺疊',
+                add_relationship: '新增關聯',
+                relationships: '關聯',
+                dependencies: '相依性',
                 relationship: {
+                    relationship: '關聯',
                     primary: '主表格',
-                    foreign: '參照表格',
+                    foreign: '關聯表格',
                     cardinality: '基數',
                     delete_relationship: '刪除',
+                    switch_tables: '切換表格',
                     relationship_actions: {
                         title: '操作',
                         delete_relationship: '刪除',
                     },
                 },
-                empty_state: {
-                    title: '尚無關聯',
-                    description: '請新增關聯以連接表格',
-                },
-            },
-            dependencies_section: {
-                dependencies: '相依性',
-                filter: '篩選',
-                collapse: '全部摺疊',
                 dependency: {
+                    dependency: '相依性',
                     table: '表格',
                     dependent_table: '相依檢視',
                     delete_dependency: '刪除',
@@ -210,58 +214,86 @@ export const zh_TW: LanguageTranslation = {
                     },
                 },
                 empty_state: {
-                    title: '尚無相依性',
-                    description: '請建立檢視以開始',
+                    title: '尚無關聯',
+                    description: '請建立關聯以開始',
                 },
             },
 
-            // TODO: Translate
             areas_section: {
-                areas: 'Areas',
-                add_area: 'Add Area',
-                filter: 'Filter',
-                clear: 'Clear Filter',
-                no_results: 'No areas found matching your filter.',
+                areas: '區域',
+                add_area: '新增區域',
+                filter: '篩選',
+                clear: '清除篩選',
+                no_results: '未找到符合篩選條件的區域。',
 
                 area: {
                     area_actions: {
-                        title: 'Area Actions',
-                        edit_name: 'Edit Name',
-                        delete_area: 'Delete Area',
+                        title: '區域操作',
+                        edit_name: '編輯名稱',
+                        delete_area: '刪除區域',
                     },
                 },
                 empty_state: {
-                    title: 'No areas',
-                    description: 'Create an area to get started',
+                    title: '沒有區域',
+                    description: '建立區域以開始',
                 },
             },
-            // TODO: Translate
-            custom_types_section: {
-                custom_types: 'Custom Types',
-                filter: 'Filter',
-                clear: 'Clear Filter',
-                no_results: 'No custom types found matching your filter.',
+
+            visuals_section: {
+                visuals: '視覺效果',
+                tabs: {
+                    areas: '區域',
+                    notes: '筆記',
+                },
+            },
+
+            notes_section: {
+                filter: '篩選',
+                add_note: '新增筆記',
+                no_results: '未找到筆記',
+                clear: '清除篩選',
                 empty_state: {
-                    title: 'No custom types',
+                    title: '沒有筆記',
+                    description: '建立筆記以在畫布上新增文字註解',
+                },
+                note: {
+                    empty_note: '空白筆記',
+                    note_actions: {
+                        title: '筆記操作',
+                        edit_content: '編輯內容',
+                        delete_note: '刪除筆記',
+                    },
+                },
+            },
+
+            custom_types_section: {
+                custom_types: '自訂類型',
+                filter: '篩選',
+                clear: '清除篩選',
+                no_results: '未找到符合篩選條件的自訂類型。',
+                new_type: '新類型',
+                empty_state: {
+                    title: '沒有自訂類型',
                     description:
-                        'Custom types will appear here when they are available in your database',
+                        '當資料庫中有可用的自訂類型時，它們將顯示在這裡',
                 },
                 custom_type: {
-                    kind: 'Kind',
-                    enum_values: 'Enum Values',
-                    composite_fields: 'Fields',
-                    no_fields: 'No fields defined',
-                    field_name_placeholder: 'Field name',
-                    field_type_placeholder: 'Select type',
-                    add_field: 'Add Field',
-                    no_fields_tooltip: 'No fields defined for this custom type',
+                    kind: '類型',
+                    enum_values: '列舉值',
+                    composite_fields: '欄位',
+                    no_fields: '未定義欄位',
+                    no_values: '沒有定義列舉值',
+                    field_name_placeholder: '欄位名稱',
+                    field_type_placeholder: '選擇類型',
+                    add_field: '新增欄位',
+                    no_fields_tooltip: '此自訂類型未定義欄位',
                     custom_type_actions: {
-                        title: 'Actions',
-                        highlight_fields: 'Highlight Fields',
-                        delete_custom_type: 'Delete',
-                        clear_field_highlight: 'Clear Highlight',
+                        title: '操作',
+                        highlight_fields: '突出顯示欄位',
+                        delete_custom_type: '刪除',
+                        clear_field_highlight: '清除突出顯示',
                     },
-                    delete_custom_type: 'Delete Type',
+                    delete_custom_type: '刪除類型',
                 },
             },
         },
@@ -273,14 +305,13 @@ export const zh_TW: LanguageTranslation = {
             show_all: '顯示全部',
             undo: '復原',
             redo: '重做',
-            reorder_diagram: '重新排列圖表',
+            reorder_diagram: '自動排列圖表',
             // TODO: Translate
             clear_custom_type_highlight: 'Clear highlight for "{{typeName}}"',
             custom_type_highlight_tooltip:
                 'Highlighting "{{typeName}}" - Click to clear',
             highlight_overlapping_tables: '突出顯示重疊表格',
-            // TODO: Translate
-            filter: 'Filter Tables',
+            filter: '篩選表格',
         },
 
         new_diagram_dialog: {
@@ -310,13 +341,13 @@ export const zh_TW: LanguageTranslation = {
             cancel: '取消',
             import_from_file: '從檔案匯入',
             back: '返回',
-            empty_diagram: '空白圖表',
+            empty_diagram: '空資料庫',
             continue: '繼續',
             import: '匯入',
         },
 
         open_diagram_dialog: {
-            title: '開啟圖表',
+            title: '開啟資料庫',
             description: '請從以下列表中選擇一個圖表。',
             table_columns: {
                 name: '名稱',
@@ -326,6 +357,13 @@ export const zh_TW: LanguageTranslation = {
             },
             cancel: '取消',
             open: '開啟',
+            new_database: '新建資料庫',
+
+            diagram_actions: {
+                open: '開啟',
+                duplicate: '複製',
+                delete: '刪除',
+            },
         },
 
         export_sql_dialog: {
@@ -382,10 +420,9 @@ export const zh_TW: LanguageTranslation = {
         export_image_dialog: {
             title: '匯出圖片',
             description: '請選擇匯出的倍率:',
-            scale_1x: '1x 標準',
-            scale_2x: '2x (推薦)',
-            scale_3x: '3x',
-            scale_4x: '4x',
+            scale_1x: '1x (低品質)',
+            scale_2x: '2x (普通品質)',
+            scale_4x: '4x (最佳品質)',
             cancel: '取消',
             export: '匯出',
             // TODO: Translate
@@ -394,6 +431,7 @@ export const zh_TW: LanguageTranslation = {
             pattern_description: 'Add subtle grid pattern to background.',
             transparent: 'Transparent background',
             transparent_description: 'Remove background color from image.',
+            large_svg_warning: 'Large diagram: SVG export may take a while.',
         },
 
         new_table_schema_dialog: {
@@ -472,9 +510,10 @@ export const zh_TW: LanguageTranslation = {
 
         canvas_context_menu: {
             new_table: '新建表格',
+            new_view: '新檢視',
             new_relationship: '新建關聯',
-            // TODO: Translate
-            new_area: 'New Area',
+            new_area: '新區域',
+            new_note: '新筆記',
         },
 
         table_node_context_menu: {
@@ -482,6 +521,24 @@ export const zh_TW: LanguageTranslation = {
             duplicate_table: 'Duplicate Table', // TODO: Translate
             delete_table: '刪除表格',
             add_relationship: 'Add Relationship', // TODO: Translate
+            move_to_area: '移動到區域',
+            no_area: '無區域',
+        },
+
+        canvas: {
+            all_tables_hidden: '所有表格已隱藏',
+            show_all_tables: '顯示全部',
+        },
+
+        canvas_filter: {
+            title: '篩選表格',
+            search_placeholder: '搜尋表格...',
+            group_by_schema: '依架構分組',
+            group_by_area: '依區域分組',
+            no_tables_found: '找不到表格',
+            empty_diagram_description: '建立表格以開始',
+            no_tables_description: '嘗試調整您的搜尋或篩選',
+            clear_filter: '清除篩選',
         },
 
         snap_to_grid_tooltip: '對齊網格（按住 {{key}}）',
@@ -493,6 +550,9 @@ export const zh_TW: LanguageTranslation = {
         language_select: {
             change_language: '變更語言',
         },
+
+        on: '開啟',
+        off: '關閉',
     },
 };
 

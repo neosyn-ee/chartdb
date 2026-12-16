@@ -26,11 +26,17 @@ import {
     Controls,
     useReactFlow,
     useKeyPress,
+    SelectionMode,
+    useUpdateNodeInternals,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import equal from 'fast-deep-equal';
 import type { TableNodeType } from './table-node/table-node';
-import { TableNode } from './table-node/table-node';
+import {
+    TABLE_RELATIONSHIP_SOURCE_HANDLE_ID_PREFIX,
+    TABLE_RELATIONSHIP_TARGET_HANDLE_ID_PREFIX,
+    TableNode,
+} from './table-node/table-node';
 import type { RelationshipEdgeType } from './relationship-edge/relationship-edge';
 import { RelationshipEdge } from './relationship-edge/relationship-edge';
 import { useChartDB } from '@/hooks/use-chartdb';
@@ -42,10 +48,10 @@ import { Toolbar } from './toolbar/toolbar';
 import { useToast } from '@/components/toast/use-toast';
 import {
     Pencil,
-    LayoutGrid,
-    AlertTriangle,
     Magnet,
+    AlertTriangle,
     Highlighter,
+    EyeOff,
 } from 'lucide-react';
 import { Button } from '@/components/button/button';
 import { useLayout } from '@/hooks/use-layout';
@@ -54,10 +60,7 @@ import { Badge } from '@/components/badge/badge';
 import { useTheme } from '@/hooks/use-theme';
 import { useTranslation } from 'react-i18next';
 import type { DBTable } from '@/lib/domain/db-table';
-import {
-    MIN_TABLE_SIZE,
-    shouldShowTablesBySchemaFilter,
-} from '@/lib/domain/db-table';
+import { MIN_TABLE_SIZE } from '@/lib/domain/db-table';
 import { useLocalConfig } from '@/hooks/use-local-config';
 import {
     Tooltip,
@@ -83,35 +86,72 @@ import {
     TARGET_DEP_PREFIX,
     TOP_SOURCE_HANDLE_ID_PREFIX,
 } from './table-node/table-node-dependency-indicator';
-import { DatabaseType } from '@/lib/domain/database-type';
-import { useAlert } from '@/context/alert-context/alert-context';
+import type { DatabaseType } from '@/lib/domain/database-type';
 import { useCanvas } from '@/hooks/use-canvas';
 import type { AreaNodeType } from './area-node/area-node';
 import { AreaNode } from './area-node/area-node';
 import type { Area } from '@/lib/domain/area';
-import { updateTablesParentAreas, getTablesInArea } from './area-utils';
+import type { NoteNodeType } from './note-node/note-node';
+import { NoteNode } from './note-node/note-node';
+import type { Note } from '@/lib/domain/note';
+import type { TempCursorNodeType } from './temp-cursor-node/temp-cursor-node';
+import {
+    TEMP_CURSOR_HANDLE_ID,
+    TEMP_CURSOR_NODE_ID,
+    TempCursorNode,
+} from './temp-cursor-node/temp-cursor-node';
+import type { TempFloatingEdgeType } from './temp-floating-edge/temp-floating-edge';
+import {
+    TEMP_FLOATING_EDGE_ID,
+    TempFloatingEdge,
+} from './temp-floating-edge/temp-floating-edge';
+import type { CreateRelationshipNodeType } from './create-relationship-node/create-relationship-node';
+import { CreateRelationshipNode } from './create-relationship-node/create-relationship-node';
+import { ConnectionLine } from './connection-line/connection-line';
+import {
+    updateTablesParentAreas,
+    getTablesInArea,
+} from '@/lib/utils/area-utils';
 import { CanvasFilter } from './canvas-filter/canvas-filter';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { ShowAllButton } from './show-all-button';
 import { useIsLostInCanvas } from './hooks/use-is-lost-in-canvas';
+import type { DiagramFilter } from '@/lib/domain/diagram-filter/diagram-filter';
+import { useDiagramFilter } from '@/context/diagram-filter-context/use-diagram-filter';
+import { filterTable } from '@/lib/domain/diagram-filter/filter';
+import { defaultSchemas } from '@/lib/data/default-schemas';
+import { useDiff } from '@/context/diff-context/use-diff';
+import { useClickAway } from 'react-use';
 
 const HIGHLIGHTED_EDGE_Z_INDEX = 1;
 const DEFAULT_EDGE_Z_INDEX = 0;
 
-export type EdgeType = RelationshipEdgeType | DependencyEdgeType;
+export type EdgeType =
+    | RelationshipEdgeType
+    | DependencyEdgeType
+    | TempFloatingEdgeType;
 
-export type NodeType = TableNodeType | AreaNodeType;
+export type NodeType =
+    | TableNodeType
+    | AreaNodeType
+    | NoteNodeType
+    | TempCursorNodeType
+    | CreateRelationshipNodeType;
 
 type AddEdgeParams = Parameters<typeof addEdge<EdgeType>>[0];
 
 const edgeTypes: EdgeTypes = {
     'relationship-edge': RelationshipEdge,
     'dependency-edge': DependencyEdge,
+    'temp-floating-edge': TempFloatingEdge,
 };
 
 const nodeTypes: NodeTypes = {
     table: TableNode,
     area: AreaNode,
+    note: NoteNode,
+    'temp-cursor': TempCursorNode,
+    'create-relationship': CreateRelationshipNode,
 };
 
 const initialEdges: EdgeType[] = [];
@@ -119,15 +159,40 @@ const initialEdges: EdgeType[] = [];
 const tableToTableNode = (
     table: DBTable,
     {
-        filteredSchemas,
-        hiddenTableIds,
+        filter,
+        databaseType,
+        filterLoading,
+        showDBViews,
+        forceShow,
+        isRelationshipCreatingTarget = false,
+        targetEdgeCounts,
     }: {
-        filteredSchemas?: string[];
-        hiddenTableIds?: string[];
+        filter?: DiagramFilter;
+        databaseType: DatabaseType;
+        filterLoading: boolean;
+        showDBViews?: boolean;
+        forceShow?: boolean;
+        isRelationshipCreatingTarget?: boolean;
+        targetEdgeCounts?: Record<string, number>;
     }
 ): TableNodeType => {
     // Always use absolute position for now
     const position = { x: table.x, y: table.y };
+
+    let hidden = false;
+
+    if (forceShow) {
+        hidden = false;
+    } else {
+        hidden =
+            !filterTable({
+                table: { id: table.id, schema: table.schema },
+                filter,
+                options: { defaultSchema: defaultSchemas[databaseType] },
+            }) ||
+            filterLoading ||
+            (!showDBViews && table.isView);
+    }
 
     return {
         id: table.id,
@@ -136,23 +201,73 @@ const tableToTableNode = (
         data: {
             table,
             isOverlapping: false,
+            isRelationshipCreatingTarget,
+            targetEdgeCounts,
         },
         width: table.width ?? MIN_TABLE_SIZE,
-        hidden:
-            !shouldShowTablesBySchemaFilter(table, filteredSchemas) ||
-            (hiddenTableIds?.includes(table.id) ?? false),
+        hidden,
     };
 };
 
-const areaToAreaNode = (area: Area): AreaNodeType => ({
-    id: area.id,
-    type: 'area',
-    position: { x: area.x, y: area.y },
-    data: { area },
-    width: area.width,
-    height: area.height,
-    zIndex: -10,
-});
+const areaToAreaNode = (
+    area: Area,
+    {
+        tables,
+        filter,
+        databaseType,
+        filterLoading,
+    }: {
+        tables: DBTable[];
+        filter?: DiagramFilter;
+        databaseType: DatabaseType;
+        filterLoading: boolean;
+    }
+): AreaNodeType => {
+    // Get all tables in this area
+    const tablesInArea = tables.filter((t) => t.parentAreaId === area.id);
+
+    // Check if at least one table in the area is visible
+    const hasVisibleTable =
+        tablesInArea.length === 0 ||
+        tablesInArea.some((table) =>
+            filterTable({
+                table: { id: table.id, schema: table.schema },
+                filter,
+                options: {
+                    defaultSchema: defaultSchemas[databaseType],
+                },
+            })
+        );
+
+    return {
+        id: area.id,
+        type: 'area',
+        position: { x: area.x, y: area.y },
+        data: { area },
+        width: area.width,
+        height: area.height,
+        zIndex: -10,
+        style: {
+            zIndex: -10,
+        },
+        hidden: !hasVisibleTable || filterLoading,
+    };
+};
+
+const noteToNoteNode = (note: Note): NoteNodeType => {
+    return {
+        id: note.id,
+        type: 'note',
+        position: { x: note.x, y: note.y },
+        data: { note },
+        width: note.width,
+        height: note.height,
+        zIndex: 50,
+        style: {
+            zIndex: 50,
+        },
+    };
+};
 
 export interface CanvasProps {
     initialTables: DBTable[];
@@ -160,6 +275,7 @@ export interface CanvasProps {
 
 export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     const { getEdge, getInternalNode, getNode } = useReactFlow();
+    const updateNodeInternals = useUpdateNodeInternals();
     const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
     const [selectedRelationshipIds, setSelectedRelationshipIds] = useState<
         string[]
@@ -170,6 +286,7 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     const {
         tables,
         areas,
+        notes,
         relationships,
         createRelationship,
         createDependency,
@@ -178,38 +295,63 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         removeDependencies,
         getField,
         databaseType,
-        filteredSchemas,
         events,
         dependencies,
         readonly,
         removeArea,
         updateArea,
+        removeNote,
+        updateNote,
         highlightedCustomType,
         highlightCustomTypeId,
-        hiddenTableIds,
     } = useChartDB();
     const { showSidePanel } = useLayout();
     const { effectiveTheme } = useTheme();
-    const { scrollAction, showDependenciesOnCanvas, showMiniMapOnCanvas } =
-        useLocalConfig();
-    const { showAlert } = useAlert();
+    const { scrollAction, showDBViews, showMiniMapOnCanvas } = useLocalConfig();
     const { isMd: isDesktop } = useBreakpoint('md');
     const [highlightOverlappingTables, setHighlightOverlappingTables] =
         useState(false);
     const {
-        reorderTables,
         fitView,
         setOverlapGraph,
         overlapGraph,
         showFilter,
         setShowFilter,
+        setEditTableModeTable,
+        tempFloatingEdge,
+        endFloatingEdgeCreation,
+        hoveringTableId,
+        hideCreateRelationshipNode,
+        closeRelationshipPopover,
+        events: canvasEvents,
     } = useCanvas();
+    const {
+        filter,
+        loading: filterLoading,
+        hasActiveFilter,
+        resetFilter,
+    } = useDiagramFilter();
+    const { checkIfNewTable } = useDiff();
+
+    const shouldForceShowTable = useCallback(
+        (tableId: string) => {
+            return checkIfNewTable({ tableId });
+        },
+        [checkIfNewTable]
+    );
 
     const [isInitialLoadingNodes, setIsInitialLoadingNodes] = useState(true);
 
     const [nodes, setNodes, onNodesChange] = useNodesState<NodeType>(
         initialTables.map((table) =>
-            tableToTableNode(table, { filteredSchemas, hiddenTableIds })
+            tableToTableNode(table, {
+                filter,
+                databaseType,
+                filterLoading,
+                showDBViews,
+                forceShow: shouldForceShowTable(table.id),
+                isRelationshipCreatingTarget: false,
+            })
         )
     );
     const [edges, setEdges, onEdgesChange] =
@@ -217,18 +359,38 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
 
     const [snapToGridEnabled, setSnapToGridEnabled] = useState(false);
 
+    const [cursorPosition, setCursorPosition] = useState<{
+        x: number;
+        y: number;
+    } | null>(null);
+
     useEffect(() => {
         setIsInitialLoadingNodes(true);
     }, [initialTables]);
 
     useEffect(() => {
         const initialNodes = initialTables.map((table) =>
-            tableToTableNode(table, { filteredSchemas, hiddenTableIds })
+            tableToTableNode(table, {
+                filter,
+                databaseType,
+                filterLoading,
+                showDBViews,
+                forceShow: shouldForceShowTable(table.id),
+                isRelationshipCreatingTarget: false,
+            })
         );
         if (equal(initialNodes, nodes)) {
             setIsInitialLoadingNodes(false);
         }
-    }, [initialTables, nodes, filteredSchemas, hiddenTableIds]);
+    }, [
+        initialTables,
+        nodes,
+        filter,
+        databaseType,
+        filterLoading,
+        showDBViews,
+        shouldForceShowTable,
+    ]);
 
     useEffect(() => {
         if (!isInitialLoadingNodes) {
@@ -243,57 +405,89 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     }, [isInitialLoadingNodes, fitView]);
 
     useEffect(() => {
-        const targetIndexes: Record<string, number> = relationships.reduce(
-            (acc, relationship) => {
-                acc[
-                    `${relationship.targetTableId}${relationship.targetFieldId}`
-                ] = 0;
-                return acc;
-            },
-            {} as Record<string, number>
-        );
+        // Force React Flow to re-register handles for all table nodes
+        // This ensures handles exist before edges reference them
+        const tableNodeIds = tables.map((t) => t.id);
+        if (tableNodeIds.length > 0) {
+            updateNodeInternals(tableNodeIds);
+        }
 
-        const targetDepIndexes: Record<string, number> = dependencies.reduce(
-            (acc, dep) => {
-                acc[dep.tableId] = 0;
-                return acc;
-            },
-            {} as Record<string, number>
-        );
+        // Delay edge creation to ensure handles are registered
+        const timeoutId = setTimeout(() => {
+            const targetIndexes: Record<string, number> = relationships.reduce(
+                (acc, relationship) => {
+                    acc[
+                        `${relationship.targetTableId}${relationship.targetFieldId}`
+                    ] = 0;
+                    return acc;
+                },
+                {} as Record<string, number>
+            );
 
-        setEdges([
-            ...relationships.map(
-                (relationship): RelationshipEdgeType => ({
-                    id: relationship.id,
-                    source: relationship.sourceTableId,
-                    target: relationship.targetTableId,
-                    sourceHandle: `${LEFT_HANDLE_ID_PREFIX}${relationship.sourceFieldId}`,
-                    targetHandle: `${TARGET_ID_PREFIX}${targetIndexes[`${relationship.targetTableId}${relationship.targetFieldId}`]++}_${relationship.targetFieldId}`,
-                    type: 'relationship-edge',
-                    data: { relationship },
-                })
-            ),
-            ...dependencies.map(
-                (dep): DependencyEdgeType => ({
-                    id: dep.id,
-                    source: dep.dependentTableId,
-                    target: dep.tableId,
-                    sourceHandle: `${TOP_SOURCE_HANDLE_ID_PREFIX}${dep.dependentTableId}`,
-                    targetHandle: `${TARGET_DEP_PREFIX}${targetDepIndexes[dep.tableId]++}_${dep.tableId}`,
-                    type: 'dependency-edge',
-                    data: { dependency: dep },
-                    hidden:
-                        !showDependenciesOnCanvas &&
-                        databaseType !== DatabaseType.CLICKHOUSE,
-                })
-            ),
-        ]);
+            const targetDepIndexes: Record<string, number> =
+                dependencies.reduce(
+                    (acc, dep) => {
+                        acc[dep.tableId] = 0;
+                        return acc;
+                    },
+                    {} as Record<string, number>
+                );
+
+            setEdges((prevEdges) => {
+                // Create a map of previous edge states to preserve selection
+                const prevEdgeStates = new Map(
+                    prevEdges.map((edge) => [
+                        edge.id,
+                        { selected: edge.selected, animated: edge.animated },
+                    ])
+                );
+
+                return [
+                    ...relationships.map(
+                        (relationship): RelationshipEdgeType => {
+                            const prevState = prevEdgeStates.get(
+                                relationship.id
+                            );
+                            return {
+                                id: relationship.id,
+                                source: relationship.sourceTableId,
+                                target: relationship.targetTableId,
+                                sourceHandle: `${LEFT_HANDLE_ID_PREFIX}${relationship.sourceFieldId}`,
+                                targetHandle: `${TARGET_ID_PREFIX}${targetIndexes[`${relationship.targetTableId}${relationship.targetFieldId}`]++}_${relationship.targetFieldId}`,
+                                type: 'relationship-edge',
+                                data: { relationship },
+                                selected: prevState?.selected ?? false,
+                                animated: prevState?.animated ?? false,
+                            };
+                        }
+                    ),
+                    ...dependencies.map((dep): DependencyEdgeType => {
+                        const prevState = prevEdgeStates.get(dep.id);
+                        return {
+                            id: dep.id,
+                            source: dep.dependentTableId,
+                            target: dep.tableId,
+                            sourceHandle: `${TOP_SOURCE_HANDLE_ID_PREFIX}${dep.dependentTableId}`,
+                            targetHandle: `${TARGET_DEP_PREFIX}${targetDepIndexes[dep.tableId]++}_${dep.tableId}`,
+                            type: 'dependency-edge',
+                            data: { dependency: dep },
+                            hidden: !showDBViews,
+                            selected: prevState?.selected ?? false,
+                            animated: prevState?.animated ?? false,
+                        };
+                    }),
+                ];
+            });
+        }, 100); // Delay to let handles register after updateNodeInternals
+
+        return () => clearTimeout(timeoutId);
     }, [
         relationships,
         dependencies,
         setEdges,
-        showDependenciesOnCanvas,
-        databaseType,
+        showDBViews,
+        tables,
+        updateNodeInternals,
     ]);
 
     useEffect(() => {
@@ -328,72 +522,100 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             // Check if any edge needs updating
             let hasChanges = false;
 
-            const newEdges = prevEdges.map((edge): EdgeType => {
-                const shouldBeHighlighted =
-                    selectedRelationshipIdsSet.has(edge.id) ||
-                    selectedTableIdsSet.has(edge.source) ||
-                    selectedTableIdsSet.has(edge.target);
+            const newEdges = prevEdges
+                .filter((e) => e.type !== 'temp-floating-edge')
+                .map((edge): EdgeType => {
+                    const shouldBeHighlighted =
+                        selectedRelationshipIdsSet.has(edge.id) ||
+                        selectedTableIdsSet.has(edge.source) ||
+                        selectedTableIdsSet.has(edge.target);
 
-                const currentHighlighted = edge.data?.highlighted ?? false;
-                const currentAnimated = edge.animated ?? false;
-                const currentZIndex = edge.zIndex ?? 0;
+                    const currentHighlighted =
+                        (edge as Exclude<EdgeType, TempFloatingEdgeType>).data
+                            ?.highlighted ?? false;
+                    const currentAnimated = edge.animated ?? false;
+                    const currentZIndex = edge.zIndex ?? 0;
 
-                // Skip if no changes needed
-                if (
-                    currentHighlighted === shouldBeHighlighted &&
-                    currentAnimated === shouldBeHighlighted &&
-                    currentZIndex ===
-                        (shouldBeHighlighted
-                            ? HIGHLIGHTED_EDGE_Z_INDEX
-                            : DEFAULT_EDGE_Z_INDEX)
-                ) {
-                    return edge;
-                }
+                    // Skip if no changes needed
+                    if (
+                        currentHighlighted === shouldBeHighlighted &&
+                        currentAnimated === shouldBeHighlighted &&
+                        currentZIndex ===
+                            (shouldBeHighlighted
+                                ? HIGHLIGHTED_EDGE_Z_INDEX
+                                : DEFAULT_EDGE_Z_INDEX)
+                    ) {
+                        return edge;
+                    }
 
-                hasChanges = true;
+                    hasChanges = true;
 
-                if (edge.type === 'dependency-edge') {
-                    const dependencyEdge = edge as DependencyEdgeType;
-                    return {
-                        ...dependencyEdge,
-                        data: {
-                            ...dependencyEdge.data!,
-                            highlighted: shouldBeHighlighted,
-                        },
-                        animated: shouldBeHighlighted,
-                        zIndex: shouldBeHighlighted
-                            ? HIGHLIGHTED_EDGE_Z_INDEX
-                            : DEFAULT_EDGE_Z_INDEX,
-                    };
-                } else {
-                    const relationshipEdge = edge as RelationshipEdgeType;
-                    return {
-                        ...relationshipEdge,
-                        data: {
-                            ...relationshipEdge.data!,
-                            highlighted: shouldBeHighlighted,
-                        },
-                        animated: shouldBeHighlighted,
-                        zIndex: shouldBeHighlighted
-                            ? HIGHLIGHTED_EDGE_Z_INDEX
-                            : DEFAULT_EDGE_Z_INDEX,
-                    };
-                }
-            });
+                    if (edge.type === 'dependency-edge') {
+                        const dependencyEdge = edge as DependencyEdgeType;
+                        return {
+                            ...dependencyEdge,
+                            data: {
+                                ...dependencyEdge.data!,
+                                highlighted: shouldBeHighlighted,
+                            },
+                            animated: shouldBeHighlighted,
+                            zIndex: shouldBeHighlighted
+                                ? HIGHLIGHTED_EDGE_Z_INDEX
+                                : DEFAULT_EDGE_Z_INDEX,
+                        };
+                    } else {
+                        const relationshipEdge = edge as RelationshipEdgeType;
+                        return {
+                            ...relationshipEdge,
+                            data: {
+                                ...relationshipEdge.data!,
+                                highlighted: shouldBeHighlighted,
+                            },
+                            animated: shouldBeHighlighted,
+                            zIndex: shouldBeHighlighted
+                                ? HIGHLIGHTED_EDGE_Z_INDEX
+                                : DEFAULT_EDGE_Z_INDEX,
+                        };
+                    }
+                });
 
             return hasChanges ? newEdges : prevEdges;
         });
     }, [selectedRelationshipIds, selectedTableIds, setEdges]);
 
     useEffect(() => {
+        // Compute target edge counts per field (same logic as edge creation)
+        // This ensures handle creation is synchronized with edge indices
+        const targetEdgeCountsByField: Record<string, number> = {};
+        relationships.forEach((rel) => {
+            const fieldId = rel.targetFieldId;
+            targetEdgeCountsByField[fieldId] =
+                (targetEdgeCountsByField[fieldId] || 0) + 1;
+        });
+
         setNodes((prevNodes) => {
             const newNodes = [
                 ...tables.map((table) => {
                     const isOverlapping =
                         (overlapGraph.graph.get(table.id) ?? []).length > 0;
+
+                    // Get target edge counts for this table's fields
+                    const tableTargetEdgeCounts: Record<string, number> = {};
+                    table.fields.forEach((field) => {
+                        if (targetEdgeCountsByField[field.id]) {
+                            tableTargetEdgeCounts[field.id] =
+                                targetEdgeCountsByField[field.id];
+                        }
+                    });
+
                     const node = tableToTableNode(table, {
-                        filteredSchemas,
-                        hiddenTableIds,
+                        filter,
+                        databaseType,
+                        filterLoading,
+                        showDBViews,
+                        forceShow: shouldForceShowTable(table.id),
+                        isRelationshipCreatingTarget: false,
+                        targetEdgeCounts: tableTargetEdgeCounts,
                     });
 
                     // Check if table uses the highlighted custom type
@@ -415,7 +637,20 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                         },
                     };
                 }),
-                ...areas.map(areaToAreaNode),
+                ...areas.map((area) =>
+                    areaToAreaNode(area, {
+                        tables,
+                        filter,
+                        databaseType,
+                        filterLoading,
+                    })
+                ),
+                ...notes.map((note) => noteToNoteNode(note)),
+                ...prevNodes.filter(
+                    (n) =>
+                        n.type === 'temp-cursor' ||
+                        n.type === 'create-relationship'
+                ),
             ];
 
             // Check if nodes actually changed
@@ -428,22 +663,72 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     }, [
         tables,
         areas,
+        notes,
         setNodes,
-        filteredSchemas,
-        hiddenTableIds,
+        filter,
+        databaseType,
         overlapGraph.lastUpdated,
         overlapGraph.graph,
         highlightOverlappingTables,
         highlightedCustomType,
+        filterLoading,
+        showDBViews,
+        shouldForceShowTable,
+        relationships,
     ]);
 
-    const prevFilteredSchemas = useRef<string[] | undefined>(undefined);
+    // Surgical update for relationship creation target highlighting
+    // This avoids expensive full node recalculation when only the visual state changes
     useEffect(() => {
-        if (!equal(filteredSchemas, prevFilteredSchemas.current)) {
+        setNodes((nds) => {
+            let hasChanges = false;
+            const updatedNodes = nds.map((node) => {
+                if (node.type !== 'table') return node;
+
+                const shouldBeTarget =
+                    !!tempFloatingEdge?.sourceNodeId &&
+                    node.id !== tempFloatingEdge.sourceNodeId;
+                const isCurrentlyTarget =
+                    node.data.isRelationshipCreatingTarget ?? false;
+
+                if (shouldBeTarget !== isCurrentlyTarget) {
+                    hasChanges = true;
+                    return {
+                        ...node,
+                        data: {
+                            ...node.data,
+                            isRelationshipCreatingTarget: shouldBeTarget,
+                        },
+                    };
+                }
+                return node;
+            });
+
+            return hasChanges ? updatedNodes : nds;
+        });
+    }, [tempFloatingEdge?.sourceNodeId, setNodes]);
+
+    const prevFilter = useRef<DiagramFilter | undefined>(undefined);
+    const prevShowDBViews = useRef<boolean>(showDBViews);
+    useEffect(() => {
+        if (
+            !equal(filter, prevFilter.current) ||
+            showDBViews !== prevShowDBViews.current
+        ) {
             debounce(() => {
                 const overlappingTablesInDiagram = findOverlappingTables({
-                    tables: tables.filter((table) =>
-                        shouldShowTablesBySchemaFilter(table, filteredSchemas)
+                    tables: tables.filter(
+                        (table) =>
+                            filterTable({
+                                table: {
+                                    id: table.id,
+                                    schema: table.schema,
+                                },
+                                filter,
+                                options: {
+                                    defaultSchema: defaultSchemas[databaseType],
+                                },
+                            }) && (showDBViews ? true : !table.isView)
                     ),
                 });
                 setOverlapGraph(overlappingTablesInDiagram);
@@ -453,28 +738,34 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                     maxZoom: 0.8,
                 });
             }, 500)();
-            prevFilteredSchemas.current = filteredSchemas;
+            prevFilter.current = filter;
+            prevShowDBViews.current = showDBViews;
         }
-    }, [filteredSchemas, fitView, tables, setOverlapGraph]);
-
-    // Handle parent area updates when tables move
-    const tablePositions = useMemo(
-        () => tables.map((t) => ({ id: t.id, x: t.x, y: t.y })),
-        [tables]
-    );
+    }, [filter, fitView, tables, setOverlapGraph, databaseType, showDBViews]);
 
     useEffect(() => {
         const checkParentAreas = debounce(() => {
-            const updatedTables = updateTablesParentAreas(tables, areas);
+            const visibleTables = nodes
+                .filter((node) => node.type === 'table' && !node.hidden)
+                .map((node) => (node as TableNodeType).data.table);
+            const visibleAreas = nodes
+                .filter((node) => node.type === 'area' && !node.hidden)
+                .map((node) => (node as AreaNodeType).data.area);
+
+            const updatedTables = updateTablesParentAreas(
+                visibleTables,
+                visibleAreas
+            );
             const needsUpdate: Array<{
                 id: string;
                 parentAreaId: string | null;
             }> = [];
 
             updatedTables.forEach((newTable, index) => {
-                const oldTable = tables[index];
+                const oldTable = visibleTables[index];
                 if (
                     oldTable &&
+                    (!!newTable.parentAreaId || !!oldTable.parentAreaId) &&
                     newTable.parentAreaId !== oldTable.parentAreaId
                 ) {
                     needsUpdate.push({
@@ -505,7 +796,7 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         }, 300);
 
         checkParentAreas();
-    }, [tablePositions, areas, updateTablesState, tables]);
+    }, [nodes, updateTablesState]);
 
     const onConnectHandler = useCallback(
         async (params: AddEdgeParams) => {
@@ -788,95 +1079,35 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                 changesToApply = [...changesToApply, ...additionalChanges];
             }
 
-            // Handle table changes - only update storage when NOT dragging
-            const { positionChanges, removeChanges, sizeChanges } =
-                findRelevantNodesChanges(changesToApply, 'table');
-
-            if (
-                positionChanges.length > 0 ||
-                removeChanges.length > 0 ||
-                sizeChanges.length > 0
-            ) {
-                updateTablesState((currentTables) => {
-                    // First update positions
-                    const updatedTables = currentTables
-                        .map((currentTable) => {
-                            const positionChange = positionChanges.find(
-                                (change) => change.id === currentTable.id
-                            );
-                            const sizeChange = sizeChanges.find(
-                                (change) => change.id === currentTable.id
-                            );
-                            if (positionChange || sizeChange) {
-                                const x = positionChange?.position?.x;
-                                const y = positionChange?.position?.y;
-
-                                return {
-                                    ...currentTable,
-                                    ...(positionChange &&
-                                    x !== undefined &&
-                                    y !== undefined &&
-                                    !isNaN(x) &&
-                                    !isNaN(y)
-                                        ? {
-                                              x,
-                                              y,
-                                          }
-                                        : {}),
-                                    ...(sizeChange
-                                        ? {
-                                              width:
-                                                  sizeChange.dimensions
-                                                      ?.width ??
-                                                  currentTable.width,
-                                          }
-                                        : {}),
-                                };
-                            }
-                            return currentTable;
-                        })
-                        .filter(
-                            (table) =>
-                                !removeChanges.some(
-                                    (change) => change.id === table.id
-                                )
-                        );
-
-                    return updatedTables;
-                });
-            }
-
-            updateOverlappingGraphOnChangesDebounced({
-                positionChanges,
-                sizeChanges,
-            });
-
-            // Handle area changes
+            // First, detect area changes
             const {
                 positionChanges: areaPositionChanges,
                 removeChanges: areaRemoveChanges,
                 sizeChanges: areaSizeChanges,
             } = findRelevantNodesChanges(changesToApply, 'area');
 
+            // Then, detect note changes
+            const {
+                positionChanges: notePositionChanges,
+                removeChanges: noteRemoveChanges,
+                sizeChanges: noteSizeChanges,
+            } = findRelevantNodesChanges(changesToApply, 'note');
+
+            // Then, detect table changes
+            const { positionChanges, removeChanges, sizeChanges } =
+                findRelevantNodesChanges(changesToApply, 'table');
+
+            // Calculate child table movements from area position changes
+            const childTableMovements: Map<
+                string,
+                { deltaX: number; deltaY: number }
+            > = new Map();
             if (
-                areaPositionChanges.length > 0 ||
-                areaRemoveChanges.length > 0 ||
-                areaSizeChanges.length > 0
+                areaPositionChanges.length > 0 &&
+                areaSizeChanges.length === 0
             ) {
-                const areasUpdates: Record<string, Partial<Area>> = {};
-                // Handle area position changes and move child tables (only when drag ends)
                 areaPositionChanges.forEach((change) => {
                     if (change.type === 'position' && change.position) {
-                        areasUpdates[change.id] = {
-                            ...areasUpdates[change.id],
-                            x: change.position.x,
-                            y: change.position.y,
-                        };
-
-                        if (areaSizeChanges.length !== 0) {
-                            // If there are size changes, we don't need to move child tables
-                            return;
-                        }
                         const currentArea = areas.find(
                             (a) => a.id === change.id
                         );
@@ -888,23 +1119,133 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 change.id,
                                 tables
                             );
-
-                            // Update child table positions in storage
-                            if (childTables.length > 0) {
-                                updateTablesState((currentTables) =>
-                                    currentTables.map((table) => {
-                                        if (table.parentAreaId === change.id) {
-                                            return {
-                                                id: table.id,
-                                                x: table.x + deltaX,
-                                                y: table.y + deltaY,
-                                            };
-                                        }
-                                        return table;
-                                    })
-                                );
-                            }
+                            childTables.forEach((table) => {
+                                childTableMovements.set(table.id, {
+                                    deltaX,
+                                    deltaY,
+                                });
+                            });
                         }
+                    }
+                });
+            }
+
+            // Apply all table updates in a single call
+            if (
+                positionChanges.length > 0 ||
+                removeChanges.length > 0 ||
+                sizeChanges.length > 0 ||
+                childTableMovements.size > 0 ||
+                areaRemoveChanges.length > 0
+            ) {
+                updateTablesState(
+                    (currentTables) => {
+                        const updatedTables = currentTables
+                            .map((currentTable) => {
+                                // Handle area removal - clear parentAreaId
+                                const removedArea = areaRemoveChanges.find(
+                                    (change) =>
+                                        change.id === currentTable.parentAreaId
+                                );
+                                if (removedArea) {
+                                    return {
+                                        ...currentTable,
+                                        parentAreaId: null,
+                                    };
+                                }
+
+                                // Handle direct table changes
+                                const positionChange = positionChanges.find(
+                                    (change) => change.id === currentTable.id
+                                );
+                                const sizeChange = sizeChanges.find(
+                                    (change) => change.id === currentTable.id
+                                );
+
+                                // Handle child table movement from area drag
+                                const areaMovement = childTableMovements.get(
+                                    currentTable.id
+                                );
+
+                                if (
+                                    positionChange ||
+                                    sizeChange ||
+                                    areaMovement
+                                ) {
+                                    const x = positionChange?.position?.x;
+                                    const y = positionChange?.position?.y;
+
+                                    return {
+                                        ...currentTable,
+                                        ...(positionChange &&
+                                        x !== undefined &&
+                                        y !== undefined &&
+                                        !isNaN(x) &&
+                                        !isNaN(y)
+                                            ? {
+                                                  x,
+                                                  y,
+                                              }
+                                            : {}),
+                                        ...(areaMovement && !positionChange
+                                            ? {
+                                                  x:
+                                                      currentTable.x +
+                                                      areaMovement.deltaX,
+                                                  y:
+                                                      currentTable.y +
+                                                      areaMovement.deltaY,
+                                              }
+                                            : {}),
+                                        ...(sizeChange
+                                            ? {
+                                                  width:
+                                                      sizeChange.dimensions
+                                                          ?.width ??
+                                                      currentTable.width,
+                                              }
+                                            : {}),
+                                    };
+                                }
+                                return currentTable;
+                            })
+                            .filter(
+                                (table) =>
+                                    !removeChanges.some(
+                                        (change) => change.id === table.id
+                                    )
+                            );
+
+                        return updatedTables;
+                    },
+                    {
+                        updateHistory:
+                            positionChanges.length > 0 ||
+                            removeChanges.length > 0 ||
+                            sizeChanges.length > 0,
+                    }
+                );
+            }
+
+            updateOverlappingGraphOnChangesDebounced({
+                positionChanges,
+                sizeChanges,
+            });
+
+            if (
+                areaPositionChanges.length > 0 ||
+                areaRemoveChanges.length > 0 ||
+                areaSizeChanges.length > 0
+            ) {
+                const areasUpdates: Record<string, Partial<Area>> = {};
+                // Handle area position changes (child tables already moved above)
+                areaPositionChanges.forEach((change) => {
+                    if (change.type === 'position' && change.position) {
+                        areasUpdates[change.id] = {
+                            ...areasUpdates[change.id],
+                            x: change.position.x,
+                            y: change.position.y,
+                        };
                     }
                 });
 
@@ -919,20 +1260,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                     }
                 });
 
+                // Handle area removal (child tables parentAreaId already cleared above)
                 areaRemoveChanges.forEach((change) => {
-                    updateTablesState((currentTables) =>
-                        currentTables.map((table) => {
-                            if (table.parentAreaId === change.id) {
-                                return {
-                                    ...table,
-                                    parentAreaId: null,
-                                };
-                            }
-                            return table;
-                        })
-                    );
                     removeArea(change.id);
-
                     delete areasUpdates[change.id];
                 });
 
@@ -940,6 +1270,49 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                 if (Object.keys(areasUpdates).length > 0) {
                     for (const [id, updates] of Object.entries(areasUpdates)) {
                         updateArea(id, updates);
+                    }
+                }
+            }
+
+            // Handle note changes
+            if (
+                notePositionChanges.length > 0 ||
+                noteRemoveChanges.length > 0 ||
+                noteSizeChanges.length > 0
+            ) {
+                const notesUpdates: Record<string, Partial<Note>> = {};
+                // Handle note position changes
+                notePositionChanges.forEach((change) => {
+                    if (change.type === 'position' && change.position) {
+                        notesUpdates[change.id] = {
+                            ...notesUpdates[change.id],
+                            x: change.position.x,
+                            y: change.position.y,
+                        };
+                    }
+                });
+
+                // Handle note size changes
+                noteSizeChanges.forEach((change) => {
+                    if (change.type === 'dimensions' && change.dimensions) {
+                        notesUpdates[change.id] = {
+                            ...notesUpdates[change.id],
+                            width: change.dimensions.width,
+                            height: change.dimensions.height,
+                        };
+                    }
+                });
+
+                // Handle note removal
+                noteRemoveChanges.forEach((change) => {
+                    removeNote(change.id);
+                    delete notesUpdates[change.id];
+                });
+
+                // Apply note updates to storage
+                if (Object.keys(notesUpdates).length > 0) {
+                    for (const [id, updates] of Object.entries(notesUpdates)) {
+                        updateNote(id, updates);
                     }
                 }
             }
@@ -953,6 +1326,8 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             findRelevantNodesChanges,
             updateArea,
             removeArea,
+            updateNote,
+            removeNote,
             readonly,
             tables,
             areas,
@@ -1012,6 +1387,21 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                     overlapGraph
                 );
                 setOverlapGraph(newOverlappingGraph);
+
+                setTimeout(() => {
+                    setNodes((prevNodes) =>
+                        prevNodes.map((n) => {
+                            if (n.id === event.data.id) {
+                                return {
+                                    ...n,
+                                    measured,
+                                };
+                            }
+
+                            return n;
+                        })
+                    );
+                }, 0);
             } else if (
                 event.action === 'add_field' ||
                 event.action === 'remove_field'
@@ -1044,30 +1434,39 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             } else if (event.action === 'load_diagram') {
                 const diagramTables = event.data.diagram.tables ?? [];
                 const overlappingTablesInDiagram = findOverlappingTables({
-                    tables: diagramTables.filter((table) =>
-                        shouldShowTablesBySchemaFilter(table, filteredSchemas)
+                    tables: diagramTables.filter(
+                        (table) =>
+                            filterTable({
+                                table: {
+                                    id: table.id,
+                                    schema: table.schema,
+                                },
+                                filter,
+                                options: {
+                                    defaultSchema: defaultSchemas[databaseType],
+                                },
+                            }) && (showDBViews ? true : !table.isView)
                     ),
                 });
                 setOverlapGraph(overlappingTablesInDiagram);
             }
         },
-        [overlapGraph, setOverlapGraph, getNode, nodes, filteredSchemas]
+        [
+            overlapGraph,
+            setOverlapGraph,
+            getNode,
+            nodes,
+            filter,
+            setNodes,
+            databaseType,
+            showDBViews,
+        ]
     );
 
     events.useSubscription(eventConsumer);
 
     const isLoadingDOM =
         tables.length > 0 ? !getInternalNode(tables[0].id) : false;
-
-    const showReorderConfirmation = useCallback(() => {
-        showAlert({
-            title: t('reorder_diagram_alert.title'),
-            description: t('reorder_diagram_alert.description'),
-            actionLabel: t('reorder_diagram_alert.reorder'),
-            closeLabel: t('reorder_diagram_alert.cancel'),
-            onAction: reorderTables,
-        });
-    }, [t, showAlert, reorderTables]);
 
     const hasOverlappingTables = useMemo(
         () =>
@@ -1077,10 +1476,35 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         [overlapGraph]
     );
 
+    // Check if all tables are hidden due to filtering
+    // Derived from filter state directly (not nodes) for better performance
+    const allTablesHiddenByFilter = useMemo(() => {
+        if (!hasActiveFilter || tables.length === 0 || filterLoading) {
+            return false;
+        }
+        // Check if any table passes the filter
+        const visibleTableCount = tables.filter((table) =>
+            filterTable({
+                table: { id: table.id, schema: table.schema },
+                filter,
+                options: { defaultSchema: defaultSchemas[databaseType] },
+            })
+        ).length;
+        return visibleTableCount === 0;
+    }, [hasActiveFilter, tables, filter, databaseType, filterLoading]);
+
     const pulseOverlappingTables = useCallback(() => {
         setHighlightOverlappingTables(true);
         setTimeout(() => setHighlightOverlappingTables(false), 600);
     }, []);
+
+    const containerRef = useRef<HTMLDivElement>(null);
+    const exitEditTableMode = useCallback(
+        () => setEditTableModeTable(null),
+        [setEditTableModeTable]
+    );
+    useClickAway(containerRef, exitEditTableMode);
+    useClickAway(containerRef, hideCreateRelationshipNode);
 
     const shiftPressed = useKeyPress('Shift');
     const operatingSystem = getOperatingSystem();
@@ -1097,15 +1521,163 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         []
     );
 
+    // Handle mouse move to update cursor position for floating edge
+    const { screenToFlowPosition } = useReactFlow();
+    const rafIdRef = useRef<number>();
+    const handleMouseMove = useCallback(
+        (event: React.MouseEvent) => {
+            if (tempFloatingEdge) {
+                // Throttle using requestAnimationFrame
+                if (rafIdRef.current) {
+                    return;
+                }
+
+                rafIdRef.current = requestAnimationFrame(() => {
+                    const position = screenToFlowPosition({
+                        x: event.clientX,
+                        y: event.clientY,
+                    });
+                    setCursorPosition(position);
+                    rafIdRef.current = undefined;
+                });
+            }
+        },
+        [tempFloatingEdge, screenToFlowPosition]
+    );
+
+    // Cleanup RAF on unmount
+    useEffect(() => {
+        return () => {
+            if (rafIdRef.current) {
+                cancelAnimationFrame(rafIdRef.current);
+            }
+        };
+    }, []);
+
+    // Handle escape key to cancel floating edge creation, close relationship node, and close relationship popover
+    useEffect(() => {
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                if (tempFloatingEdge) {
+                    endFloatingEdgeCreation();
+                    setCursorPosition(null);
+                }
+                // Also close CreateRelationshipNode if present
+                hideCreateRelationshipNode();
+                // Exit edit table mode
+                exitEditTableMode();
+                // Close relationship edit popover
+                closeRelationshipPopover();
+            }
+        };
+        document.addEventListener('keydown', handleEscape);
+        return () => document.removeEventListener('keydown', handleEscape);
+    }, [
+        tempFloatingEdge,
+        endFloatingEdgeCreation,
+        hideCreateRelationshipNode,
+        closeRelationshipPopover,
+        exitEditTableMode,
+    ]);
+
+    // Add temporary invisible node at cursor position and edge
+    const nodesWithCursor = useMemo(() => {
+        if (!tempFloatingEdge || !cursorPosition) {
+            return nodes;
+        }
+
+        const tempNode: TempCursorNodeType = {
+            id: TEMP_CURSOR_NODE_ID,
+            type: 'temp-cursor',
+            position: cursorPosition,
+            data: {},
+            draggable: false,
+            selectable: false,
+        };
+
+        return [...nodes, tempNode];
+    }, [nodes, tempFloatingEdge, cursorPosition]);
+
+    const edgesWithFloating = useMemo(() => {
+        if (!tempFloatingEdge || !cursorPosition) return edges;
+
+        let target = TEMP_CURSOR_NODE_ID;
+        let targetHandle: string | undefined = TEMP_CURSOR_HANDLE_ID;
+
+        if (tempFloatingEdge.targetNodeId) {
+            target = tempFloatingEdge.targetNodeId;
+            targetHandle = `${TABLE_RELATIONSHIP_TARGET_HANDLE_ID_PREFIX}${tempFloatingEdge.targetNodeId}`;
+        } else if (
+            hoveringTableId &&
+            hoveringTableId !== tempFloatingEdge.sourceNodeId
+        ) {
+            target = hoveringTableId;
+            targetHandle = `${TABLE_RELATIONSHIP_TARGET_HANDLE_ID_PREFIX}${hoveringTableId}`;
+        }
+
+        const tempEdge: TempFloatingEdgeType = {
+            id: TEMP_FLOATING_EDGE_ID,
+            source: tempFloatingEdge.sourceNodeId,
+            sourceHandle: `${TABLE_RELATIONSHIP_SOURCE_HANDLE_ID_PREFIX}${tempFloatingEdge.sourceNodeId}`,
+            target,
+            targetHandle,
+            type: 'temp-floating-edge',
+        };
+
+        return [...edges, tempEdge];
+    }, [edges, tempFloatingEdge, cursorPosition, hoveringTableId]);
+
+    const onPaneClickHandler = useCallback(
+        (event: React.MouseEvent<Element, MouseEvent>) => {
+            if (tempFloatingEdge) {
+                endFloatingEdgeCreation();
+                setCursorPosition(null);
+            }
+
+            // Close CreateRelationshipNode if it exists
+            hideCreateRelationshipNode();
+
+            // Exit edit table mode
+            exitEditTableMode();
+
+            // Close relationship edit popover
+            closeRelationshipPopover();
+
+            canvasEvents.emit({
+                action: 'pan_click',
+                data: {
+                    x: event.clientX,
+                    y: event.clientY,
+                },
+            });
+        },
+        [
+            canvasEvents,
+            tempFloatingEdge,
+            exitEditTableMode,
+            endFloatingEdgeCreation,
+            hideCreateRelationshipNode,
+            closeRelationshipPopover,
+        ]
+    );
+
     return (
         <CanvasContextMenu>
-            <div className="relative flex h-full" id="canvas">
+            <div
+                className="relative flex h-full"
+                id="canvas"
+                ref={containerRef}
+                onMouseMove={handleMouseMove}
+            >
                 <ReactFlow
                     onlyRenderVisibleElements
                     colorMode={effectiveTheme}
-                    className="canvas-cursor-default nodes-animated"
-                    nodes={nodes}
-                    edges={edges}
+                    className={cn('nodes-animated', {
+                        'canvas-cursor-multi-select': shiftPressed,
+                        'canvas-cursor-default': !shiftPressed,
+                    })}
+                    nodes={nodesWithCursor}
+                    edges={edgesWithFloating}
                     onNodesChange={onNodesChangeHandler}
                     onEdgesChange={onEdgesChangeHandler}
                     maxZoom={5}
@@ -1124,6 +1696,11 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                     panOnScroll={scrollAction === 'pan'}
                     snapToGrid={shiftPressed || snapToGridEnabled}
                     snapGrid={[20, 20]}
+                    selectionMode={SelectionMode.Full}
+                    onPaneClick={onPaneClickHandler}
+                    connectionLineComponent={ConnectionLine}
+                    deleteKeyCode={['Backspace', 'Delete']}
+                    multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
                 >
                     <Controls
                         position="top-left"
@@ -1135,24 +1712,6 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                         <div className="flex flex-col items-center gap-2 md:flex-row">
                             {!readonly ? (
                                 <>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <span>
-                                                <Button
-                                                    variant="secondary"
-                                                    className="size-8 p-1 shadow-none"
-                                                    onClick={
-                                                        showReorderConfirmation
-                                                    }
-                                                >
-                                                    <LayoutGrid className="size-4" />
-                                                </Button>
-                                            </span>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            {t('toolbar.reorder_diagram')}
-                                        </TooltipContent>
-                                    </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
                                             <span>
@@ -1320,6 +1879,24 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                         gap={16}
                         size={1}
                     />
+                    {/* Empty state when all tables are hidden by filter */}
+                    {allTablesHiddenByFilter && (
+                        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                            <div className="pointer-events-auto flex items-center gap-3 rounded-lg border bg-background/90 px-4 py-3 shadow-sm backdrop-blur-sm">
+                                <EyeOff className="size-5 text-muted-foreground" />
+                                <span className="text-sm text-muted-foreground">
+                                    {t('canvas.all_tables_hidden')}
+                                </span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => resetFilter()}
+                                >
+                                    {t('canvas.show_all_tables')}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                     {showFilter ? (
                         <CanvasFilter onClose={() => setShowFilter(false)} />
                     ) : null}
