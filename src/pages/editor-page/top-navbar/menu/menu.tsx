@@ -28,11 +28,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useLocalConfig } from '@/hooks/use-local-config';
 import { useNavigate } from 'react-router-dom';
 import { useAlert } from '@/context/alert-context/alert-context';
-import {
-    NoLayoutChangesError,
-    saveSharedSchema,
-    sharedSchemaFileOf,
-} from '@/lib/shared-schemas/save-shared-schema';
+import { useSaveToGitHub } from '@/hooks/use-save-to-github';
 
 export interface MenuProps {}
 
@@ -42,7 +38,6 @@ export const Menu: React.FC<MenuProps> = () => {
         deleteDiagram,
         updateDiagramUpdatedAt,
         databaseType,
-        currentDiagram,
     } = useChartDB();
     const {
         openCreateDiagramDialog,
@@ -78,35 +73,7 @@ export const Menu: React.FC<MenuProps> = () => {
         navigate('/');
     }, [deleteDiagram, navigate]);
 
-    // Only diagrams mirrored from the shared schemas/ folder can go back.
-    const sharedFile = sharedSchemaFileOf(currentDiagram.id);
-    const saveToGitHub = useCallback(async () => {
-        if (!sharedFile) return;
-        try {
-            const url = await saveSharedSchema(sharedFile, currentDiagram);
-            showAlert({
-                title: t('save_to_github_alert.done_title'),
-                description: t('save_to_github_alert.done_description'),
-                actionLabel: t('save_to_github_alert.open'),
-                closeLabel: t('save_to_github_alert.close'),
-                onAction: () => window.open(url, '_blank', 'noopener'),
-            });
-        } catch (error) {
-            if (error instanceof NoLayoutChangesError) {
-                showAlert({
-                    title: t('save_to_github_alert.no_changes'),
-                    closeLabel: t('save_to_github_alert.close'),
-                });
-                return;
-            }
-            showAlert({
-                title: t('save_to_github_alert.failed_title'),
-                description:
-                    error instanceof Error ? error.message : String(error),
-                closeLabel: t('save_to_github_alert.close'),
-            });
-        }
-    }, [sharedFile, currentDiagram, showAlert, t]);
+    const { canSaveToGitHub, saveToGitHub } = useSaveToGitHub();
 
     const createNewDiagram = () => {
         openCreateDiagramDialog();
@@ -211,7 +178,7 @@ export const Menu: React.FC<MenuProps> = () => {
                             }
                         </MenubarShortcut>
                     </MenubarItem>
-                    {sharedFile ? (
+                    {canSaveToGitHub ? (
                         <MenubarItem onClick={saveToGitHub}>
                             {t('menu.actions.save_to_github')}
                         </MenubarItem>
